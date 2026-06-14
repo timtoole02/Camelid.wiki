@@ -1,19 +1,29 @@
-# Camelid Wiki
+### 🐪 Camelid Wiki
 
+**Start here**
 - [[Home]]
-- [[Current Status]]
-- [[Support Matrix]]
-- [[Benchmark Highlights]]
-- [[API and WebUI]]
-- [[Validation and Evidence]]
-- [[Roadmap]]
-- [[Contributor Guide]]
-- [[Architecture Notes]]
-- [[Glossary]]
+- [[Quick Start]]
+
+**Support contract**
+- [[Compatibility & Evidence]]
+- [[Roadmap & Promotion Criteria]]
+
+**Build & use**
+- [[API Reference]]
+- [[Architecture]]
+- [[Reproducing Parity Audits]]
+- [[Contributing & Validation]]
 
 ---
 
+**Legend**
+🟢 Supported · 🟡 Acceptance target · ⚪ Evidence-only · ⚫ Groundwork
+
+---
+
+**Repo docs**
 - [Repository](https://github.com/timtoole02/Camelid)
 - [README](https://github.com/timtoole02/Camelid/blob/main/README.md)
-- [Compatibility](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md)
-- [Status](https://github.com/timtoole02/Camelid/blob/main/STATUS.md)
+- [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md)
+- [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/STATUS.md)
+- [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)
