@@ -12,7 +12,7 @@
 - [Non-goals](#non-goals)
 
 > [!NOTE]
-> `ROADMAP.md` carries a "last updated" date of **2026-05-31**, and several lanes have shipped since — Windows CUDA, the K-quant and i-quant rows, PrismML Bonsai and vision, LFM2, the fabric proxy, the desktop app, embeddings/reranking, and the Responses API among them. Treat the *sequencing rules and promotion gate* below as current, and read [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) and [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) for current posture.
+> `ROADMAP.md` was refreshed on 2026-08-09 ([PR #636](https://github.com/timtoole02/Camelid/pull/636)) after its delivery sequence had fallen behind the shipped lanes. For live posture, [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) and [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) remain authoritative — the roadmap is sequencing, not a ledger.
 
 ## Program posture
 
@@ -94,11 +94,11 @@ Owner-level missing-evidence detail per row is in [`FULL_SUPPORT_BLOCKER_MATRIX.
 
 From the `ROADMAP.md` delivery sequence:
 
-**Now** — protect the supported lanes and clear the next blocker before widening claims. Protect the TinyLlama gate, the bounded Llama rows, and the Mistral exact row across every support surface. Keep Mixtral fail-closed. Keep Ubuntu x86 Q8 acceleration default-off until route hit, parity, repeated same-host timing, and whole-model impact are proven. Keep README, `COMPATIBILITY.md`, `STATUS.md`, `/api/capabilities`, and frontend readiness aligned.
+**Now** — protect every supported lane and clear the next blocker before widening claims. That means holding all of them across docs, `/api/capabilities`, and frontend readiness: the TinyLlama gate, the bounded Llama rows, Mistral, the five dense Qwen3 rows, three Ornith `qwen35` rows, Gemma 3 1B, Gemma 4 E2B/E4B, seven PrismML Bonsai artifacts, and four certified Llama requants. Keep thinking-DISABLED as the parity-locked Qwen3 mode. Keep Mixtral fail-closed, keep LFM2.5 and the two distributed Gemma 4 rows visibly active-validation, and keep Phi-3 downloadable but unadvertised. Keep every CUDA claim scoped to its recorded GPU, driver, and CUDA version.
 
-**Next** — promote only what can be defended row by row. Close the active bring-up set as exact-row lanes, never family-wide. Widen a row beyond exact-row smoke only when broader prompt/chat-template, memory/performance, API, and WebUI evidence all land. Broaden quantization support with tests, docs, and per-quant exact-row evidence. Extend correctness checks into longer prompt and context buckets.
+**Next** — promote only what can be defended row by row. Close the active-validation set as exact-row lanes, never family-wide. Move the bounded Llama rows toward full support (model-native context, broader templates, throughput, portability), and re-anchor Llama 3.2 3B's May-era evidence families to the canonical GGUF. Close the Windows gaps the bundles themselves name — WebUI smoke, longer context, thinking mode, and Llama 3.2 1B/3B parity bundles. Take agent mode past macOS with Windows and Linux live-lane transcripts. Bring Qwen2.5-7B and gemma-2-9b in as single exact rows.
 
-**Later** — broaden the product surface only after correctness and release discipline are stable: richer OpenAI API completeness, measured performance work *after* correctness gates, packaging and portability on non-primary platforms, broader model-family expansion, and first-class **multi-model concurrency** so Camelid can keep several models loaded at once for agent workloads.
+**Later** — broaden the product surface only after correctness and release discipline are stable: richer OpenAI API completeness (stateful Responses, `/v1/messages`, `/infill` stay fail-closed until their contracts exist), measured performance work *after* correctness gates, packaging and portability on non-primary platforms, and first-class **multi-model concurrency** so Camelid can keep several models loaded at once for agent workloads.
 
 ## Non-goals
 

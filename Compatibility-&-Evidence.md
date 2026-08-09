@@ -100,12 +100,13 @@ All seven rows are supported exact-row chat smoke on **macOS Apple Silicon Metal
 | Posture | Row(s) | Why |
 |---|---|---|
 | 🟡 | Qwen2.5-7B-Instruct Q8_0 · gemma-2-9b-it Q8_0 | Planned exact-row candidates; acquisition/tokenizer planning only |
+| ⚫ | Phi-3-mini-4k-instruct Q8_0 | **Formal HOLD** — in the pull catalog and loads on the experimental lane, but holds no `/api/capabilities` row. Prompt-token parity passes; two blockers stand: an SPM rstrip seam on chat special tokens (whose fix would touch the shared SPM tokenizer under parity-locked rows) and temperature-0 non-determinism on this row. Sealed verdict: `qa/muster/HOLD-phi3-mini-4k-instruct-q8_0.json` |
 | ⚫ | Gemma 4 26B-A4B **Q8_0** (26.9 GB), 31B, `gemma4-assistant` MTP rows | Over the 2×16 GB envelope, or no oracle exists. Typed errors |
 | ⚫ | Neighboring quantizations of certified rows | Each quant needs its own row-specific parity bundle |
 | ⚫ | Remote image URLs, multiple images, audio/video, vision-plus-tools | Typed `unsupported_*` |
 | ⚫ | Unrecognized quantization formats | Fail closed |
 
-Some catalog rows — Phi-3, the DeepSeek R1 distills, Qwen2.5 Coder, Command R — download and run without carrying a full exact-row parity claim in the at-a-glance contract. See [[Model Catalog]] for the catalog-vs-ledger distinction, and check `/api/capabilities` for what a loaded row actually reports.
+Some catalog rows — Phi-3, the DeepSeek R1 distills, Qwen2.5 Coder, Command R — download and run without carrying a full exact-row parity claim in the at-a-glance contract. Phi-3 is the one with a formally sealed HOLD; the others simply have no ledger row yet. See [[Model Catalog]] for the catalog-vs-ledger distinction, and check `/api/capabilities` for what a loaded row actually reports.
 
 ## What "exact-row support" means
 

@@ -22,6 +22,8 @@ These are two different lists and conflating them is the most common misreading 
 
 Most catalog rows are on the ledger. Some are downloadable and runnable without carrying a full parity claim, and the ledger says so per row. `GET /api/capabilities` reports the live status of whatever is loaded, including its `support_level`.
 
+One row is explicitly held rather than merely unproven: **Phi-3-mini-4k-instruct Q8_0** downloads and loads, but is not advertised as supported and holds no capabilities row. Its blockers — an SPM rstrip seam on chat special tokens, and non-determinism at temperature 0 — are named in the sealed verdict at `qa/muster/HOLD-phi3-mini-4k-instruct-q8_0.json`.
+
 > [!IMPORTANT]
 > Support never inherits. A validated 1B row says nothing about the 3B file next to it, a different quantization of the same model, or the same file on a different GPU. See [[Compatibility & Evidence]].
 
