@@ -1,65 +1,119 @@
 # Quick Start
 
-> Build Camelid, load the canonical **TinyLlama 1.1B Chat Q8_0** gate, and confirm the deterministic first token (`29907` / `"C"`) and a 50-token parity smoke. Copy-paste ready.
+> Get Camelid running and talking, three ways: the desktop app (easiest), the command line, or a build from source. Copy-paste ready.
 
 **Contents**
-- [Why TinyLlama first](#why-tinyllama-first)
-- [Build from source](#build-from-source)
-- [Get the model](#get-the-model)
-- [Serve it](#serve-it)
-- [Confirm the first token](#confirm-the-first-token-29907--c)
-- [50-token parity smoke](#50-token-parity-smoke)
-- [Prebuilt binary](#prebuilt-binary-alternative)
+- [Path 1: Desktop app](#path-1-desktop-app)
+- [Path 2: Command line](#path-2-command-line)
+- [Path 3: Build from source](#path-3-build-from-source)
+- [Your first API call](#your-first-api-call)
+- [Terminal chat](#terminal-chat)
+- [Verifying a supported row](#verifying-a-supported-row)
+- [When something fails closed](#when-something-fails-closed)
 
-> [!IMPORTANT]
-> The crate, binary, and command are all **`camelid`** (env vars `CAMELID_*`). Do not substitute the legacy `backendinference` name — it is forbidden by the repo's public-scrub CI ([D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md)).
+> [!NOTE]
+> Model downloads run 0.6–8 GB for the common rows (and up to 37 GB for Command R). Budget disk and time accordingly — [[Model Catalog]] lists every size.
 
-## Why TinyLlama first
+## Path 1: Desktop app
 
-TinyLlama 1.1B Chat Q8_0 is Camelid's **verified support gate** — the one row used to prove the engine end-to-end. It's small (~1.1 GB), runs comfortably on CPU, and has a known deterministic greedy output, which makes it the right first run. See [[Compatibility & Evidence]] for the full ledger; any GGUF that isn't an exact supported row **fails closed** with a typed error.
+The shortest route: install, then download a model from the app's **Models** page.
 
-## Build from source
+**Windows 10 or 11 (x86_64)**
 
-The web UI is compiled into the binary, so build the frontend first and `cargo` embeds it (one binary, no separate Node process at runtime):
+```powershell
+irm https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-windows.ps1 | iex
+```
+
+Installs the signed app per user and bundles the CUDA runtime. A compatible NVIDIA driver is still required for CUDA; without one, Camelid uses the CPU. Windows needs the WebView2 runtime, which is preinstalled on current Windows 10/11 (the bundle ships the bootstrapper otherwise).
+
+**macOS 12 or newer (Apple Silicon)**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-macos.sh | bash
+```
+
+Downloads the release DMG, verifies its published SHA-256, installs `/Applications/Camelid Desktop.app`, and launches it. Run the same command again to update — models and settings survive. Pin a version with `... | bash -s -- v0.4.5`.
+
+> [!NOTE]
+> The macOS bundle is ad-hoc signed and **not notarized**. The script path avoids Gatekeeper because command-line downloads carry no quarantine attribute. If you download the DMG in a browser instead, approve it under **System Settings → Privacy & Security**, or run `xattr -cr` on the installed app.
+
+Open the app, go to **Models**, pick a row, and it downloads and loads. That is the whole setup.
+
+## Path 2: Command line
+
+Download an engine archive for your platform from the [latest release](https://github.com/timtoole02/Camelid/releases/latest), unpack it, then:
+
+```bash
+camelid pull 3b_instruct_q8
+camelid serve --model models/Llama-3.2-3B-Instruct-Q8_0.gguf
+```
+
+`serve` listens on `127.0.0.1:8181`, serves the OpenAI-compatible API, and opens the chat UI in your browser. Pass `--no-open` to keep it headless.
+
+Run `camelid pull` with no argument to list the catalog. Pull IDs resolve by unique substring — if a fragment matches several rows, Camelid lists the matches rather than guessing.
+
+On macOS, an engine archive downloaded through a browser is quarantined:
+
+```bash
+xattr -d com.apple.quarantine ./camelid 2>/dev/null || true
+```
+
+## Path 3: Build from source
+
+The React/Vite web UI in `frontend/` is compiled into the binary, so build the frontend first and `cargo` embeds it — one binary, no separate Node process at runtime:
 
 ```bash
 git clone https://github.com/timtoole02/Camelid.git
 cd Camelid
-(cd frontend && npm ci && npm run build)   # bundles the web UI
-cargo build --release                       # embeds it into the binary
+(cd frontend && npm ci && npm run build)
+cargo build --release --locked --bin camelid
 ```
 
-> [!NOTE]
-> Camelid requires Rust/Cargo **1.87+**. On Ubuntu hosts that expose an older distro `cargo`, `source "$HOME/.cargo/env"` first (or use `scripts/with-rustup-cargo.sh`).
+Camelid uses the toolchain pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml) (Rust 1.87+). On Ubuntu hosts that expose an older distro `cargo`, `source "$HOME/.cargo/env"` first, or use `scripts/with-rustup-cargo.sh`.
 
-## Get the model
+The binary lands at `./target/release/camelid`. See [[Installation & Platforms]] for CUDA/Metal build details and [`docs/CONTRIBUTOR_QUICKSTART.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONTRIBUTOR_QUICKSTART.md) for the development setup.
 
-`camelid pull` fetches a known-good Q8_0 GGUF into `./models` (most GGUFs on the web are other quantizations and fail closed):
+## Your first API call
 
-```bash
-./target/release/camelid pull                 # list the supported models
-./target/release/camelid pull tinyllama       # download TinyLlama 1.1B Chat Q8_0
-```
-
-This writes `models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf` (the default path the parity harness expects).
-
-## Serve it
-
-```bash
-./target/release/camelid serve \
-  --model models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf \
-  --threads 4
-```
-
-The server listens on `127.0.0.1:8181`, serves the OpenAI-style API, and **opens the chat UI in your browser** (pass `--no-open` to disable). Confirm the loaded row:
+With the server running, read the loaded model ID and send a chat completion:
 
 ```bash
 curl -s http://127.0.0.1:8181/v1/models
 ```
 
-## Confirm the first token (`29907` / `"C"`)
+```bash
+curl http://127.0.0.1:8181/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "Llama 3.2 3B Instruct",
+    "messages": [{"role": "user", "content": "Why is local inference useful?"}],
+    "max_tokens": 128,
+    "temperature": 0
+  }'
+```
 
-Greedy (`temperature: 0`) generation of one token from the `"hello"` chat prompt must produce token id **`29907`**, which decodes to **`"C"`**. Replace `model` with the `id` returned by `/v1/models` if it differs:
+`temperature: 0` is greedy and deterministic — the mode every parity claim is made in. Add `"stream": true` for SSE. The whole surface is in [[API Reference]].
+
+## Terminal chat
+
+No browser needed:
+
+```bash
+camelid chat
+```
+
+`chat` attaches to a running `camelid serve` — or spawns one — opens a supported-model picker, and streams responses in a full-screen TUI. Switch models in-session with `/models`, or use `--plain` for an inline REPL. See [[Interfaces]].
+
+## Verifying a supported row
+
+TinyLlama 1.1B Chat Q8_0 is the project's canonical gate row: small (~1.2 GB), CPU-friendly, and with a known deterministic greedy output that makes it the fastest way to prove an install end to end.
+
+```bash
+camelid pull tinyllama
+camelid serve --model models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf --threads 4
+```
+
+Greedy generation of one token from the `hello` chat prompt must produce token id **`29907`**, which decodes to **`"C"`**:
 
 ```bash
 curl -s http://127.0.0.1:8181/v1/chat/completions \
@@ -72,39 +126,23 @@ curl -s http://127.0.0.1:8181/v1/chat/completions \
   }'
 ```
 
-Expected first generated content: `C`. The five-token deterministic continuation is `[29907, 13946, 368, 29991, 2266]` → `"Certainly! Here"`. This reference is recorded in [`QA_SMALL_MODEL_PARITY_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/docs/release/QA_SMALL_MODEL_PARITY_MATRIX.md).
+The five-token deterministic continuation is `[29907, 13946, 368, 29991, 2266]` → `"Certainly! Here"`. This reference is recorded in [`QA_SMALL_MODEL_PARITY_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/docs/release/QA_SMALL_MODEL_PARITY_MATRIX.md).
 
-## 50-token parity smoke
+To run the full 50-token comparison against a reference `llama-server`, see [[Reproducing Parity Audits]].
 
-The repo ships a harness that runs the same prompt through Camelid **and** a reference `llama-server` and compares prompt tokens, generated token ids, and text. With Camelid serving on `:8181` and a reference `llama-server` on `:8183`:
+## When something fails closed
 
-```bash
-node scripts/chat-parity-tinyllama.mjs \
-  --backend http://127.0.0.1:8181 \
-  --llama-url http://127.0.0.1:8183 \
-  --model models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf \
-  --model-id tinyllama-q8 \
-  --message hello \
-  --max-tokens 50 \
-  --require-prompt-match --require-generated-match
-```
+Camelid rejects what it cannot vouch for, and says so in a typed error rather than generating anyway. Common cases:
 
-**Pass signal:** `first_divergent_token_index = -1` (no divergence) and the process exits `0`. A non-`-1` index is the first token where Camelid and the reference disagree. See [[Reproducing Parity Audits]] for the full audit set and other rows.
+| Symptom | Cause | Fix |
+|---|---|---|
+| Model loads but generation refuses | The exact file/quant has no validated row | Check [[Compatibility & Evidence]]; use a catalog row from [[Model Catalog]] |
+| `unsupported_*` JSON envelope | The route or request field is not implemented | See the fail-closed table in [[API Reference]] |
+| Unrecognized quantization | Format outside the supported set | See the quantization table in [[Model Catalog]] |
+| Non-loopback bind refused | `--addr` is not loopback and no key is set | Configure `--api-key-file`; see [[Configuration & Deployment]] |
 
-## Prebuilt binary (alternative)
-
-If you'd rather not build, grab a release binary (the UI is baked in):
-
-```bash
-# macOS (Apple Silicon)
-curl -L https://github.com/timtoole02/Camelid/releases/latest/download/camelid-macos-arm64.tar.gz | tar -xz
-cd camelid-macos-arm64
-xattr -d com.apple.quarantine ./camelid 2>/dev/null || true   # allow the unsigned binary to run
-./camelid pull tinyllama
-./camelid serve --model models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf
-# Linux (x86_64): camelid-linux-x86_64.tar.gz
-```
+`GET /api/capabilities` is the machine-readable answer to "what does this build actually support right now" — it mirrors the ledger row for row.
 
 ---
 
-Next: [[Compatibility & Evidence]] · [[API Reference]] · [[Reproducing Parity Audits]]
+Next: [[Model Catalog]] · [[Interfaces]] · [[API Reference]] · [[Compatibility & Evidence]]

@@ -1,24 +1,28 @@
 # Reproducing Parity Audits
 
-> Run the same harnesses Camelid uses to gate support — chat parity vs a reference `llama-server`, the output-projection layout check, the local model inventory, the readiness gate, and the edge-prompt gate — and check their pass signals. Scripts live in [`scripts/`](https://github.com/timtoole02/Camelid/tree/main/scripts).
+> Run the same harnesses Camelid uses to gate support — chat parity against a reference `llama-server`, the output-projection guardrail, the readiness and edge-prompt gates — plus the built-in `verify` commands. Scripts live in [`scripts/`](https://github.com/timtoole02/Camelid/tree/main/scripts).
 
 **Contents**
 - [Prerequisites](#prerequisites)
 - [1. Chat parity (TinyLlama)](#1-chat-parity-tinyllama)
-- [2. Output-projection layout](#2-output-projection-layout)
-- [3. Small-model inventory](#3-small-model-inventory)
-- [4. Readiness gate](#4-readiness-gate)
-- [5. Edge-prompt gate](#5-edge-prompt-gate)
-- [Other parity harnesses](#other-parity-harnesses)
+- [2. Built-in verification](#2-built-in-verification)
+- [3. Parity receipts](#3-parity-receipts)
+- [4. Output-projection layout](#4-output-projection-layout)
+- [5. Readiness and inventory gates](#5-readiness-and-inventory-gates)
+- [6. Edge-prompt gate](#6-edge-prompt-gate)
+- [The full harness set](#the-full-harness-set)
 
 > [!NOTE]
-> These harnesses *produce* evidence; they do not *promote* support. A green run on a new row does not make it supported until docs, `/api/capabilities`, and the frontend move together (see [[Roadmap & Promotion Criteria]]).
+> These harnesses *produce* evidence; they do not *promote* support. A green run on a new row does not make it supported until docs, `/api/capabilities`, and the frontend move together — see [[Roadmap & Promotion Criteria]].
 
 ## Prerequisites
 
-- A release build: `cargo build --release` (binary at `./target/release/camelid`).
-- A reference `llama-server` (from llama.cpp) on the **same** GGUF bytes for parity comparisons — Camelid checks itself *against* llama.cpp.
+- A release build: `cargo build --release --locked --bin camelid` (binary at `./target/release/camelid`).
+- A reference `llama-server` from llama.cpp, running on the **same GGUF bytes**. Camelid checks itself *against* llama.cpp — that is the whole point of the exercise.
 - Node.js (the harnesses are `.mjs`).
+
+> [!IMPORTANT]
+> **Match the comparator.** Evidence bundles pin a specific llama.cpp commit — `5d56eff` for the macOS/Ubuntu Gemma 4 and Qwen3 bundles, `acd79d603` (`9632`) for the Windows bundles and several later rows. A run against a different reference build is a fresh comparison, not a reproduction of the recorded bundle. Each manifest records its comparator.
 
 ## 1. Chat parity (TinyLlama)
 
@@ -36,16 +40,47 @@ node scripts/chat-parity-tinyllama.mjs \
 ```
 
 **Pass signals:**
-- process exits `0`;
+- the process exits `0`;
 - the diagnostics report `first_divergent_token_index` of `-1` (no divergence);
-- first generated token `29907` / `"C"`; 5-token continuation `[29907, 13946, 368, 29991, 2266]` / `"Certainly! Here"`.
+- first generated token `29907` / `"C"`; the 5-token continuation is `[29907, 13946, 368, 29991, 2266]` / `"Certainly! Here"`.
 
-A non-`-1` index is the first token position where Camelid and the reference disagree. Add `--diagnostics-out report.json` to capture the full diff, or `--emit-receipt receipt.json` to seal a [parity receipt](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md).
+A non-`-1` index is the first token position where Camelid and the reference disagree. Add `--diagnostics-out report.json` to capture the full diff, or `--emit-receipt receipt.json` to seal a parity receipt.
+
+Most harnesses accept `--require-prompt-match --require-generated-match` to turn any divergence into a non-zero exit.
+
+## 2. Built-in verification
+
+Camelid ships verification as first-class subcommands — no Node, no reference server:
+
+```bash
+camelid verify models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf
+```
+
+Replays a deterministic request against an exact-hash profile and emits a digest-sealed report (defaults to `<model-stem>.verify.json`). Verification **abstains** when no exact-hash profile exists for that file — an honest "I have nothing pinned for this artifact" rather than a guess.
 
 > [!NOTE]
-> Sibling harnesses exist for other rows — `chat-parity-llama3.mjs`, `chat-parity-mistral.mjs`, `chat-parity-qwen3.mjs`, `tokenizer-parity-tinyllama.mjs` — with the same flag shape. See [below](#other-parity-harnesses).
+> A pass proves **one request for one exact file**. It is not a broad support claim.
 
-## 2. Output-projection layout
+## 3. Parity receipts
+
+A receipt is a sealed, independently re-verifiable record of a single run. Request one inline:
+
+```bash
+curl -s http://127.0.0.1:8181/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "tinyllama-q8", "messages": [{"role":"user","content":"hello"}],
+       "max_tokens": 50, "temperature": 0, "camelid_receipt": true}'
+```
+
+Then check it on any machine:
+
+```bash
+camelid verify-receipt receipt.json --gguf models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf
+```
+
+The GGUF's SHA-256 must match the one the receipt names. Agent-family receipts need no GGUF. Sampled (non-greedy) runs are stamped `reproducible: false`. A verified receipt changes no support claim. Full contract: [`RECEIPTS.md`](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md).
+
+## 4. Output-projection layout
 
 Validates the `output.weight` GGUF storage row size/stride and the **token-major vs descriptor-column** interpretation — the protected correctness guardrail described in [[Architecture]].
 
@@ -56,11 +91,11 @@ node scripts/check-output-projection-layout.mjs \
   --json-out projection-report.json
 ```
 
-**Pass signal:** `output_projection_layout_ok=true`. On failure the script prints `first_failure=<path>` with `expected=` / `actual=`.
+**Pass signal:** `output_projection_layout_ok=true`. On failure the script prints `first_failure=<path>` with `expected=` / `actual=`. For TinyLlama this returns `gguf_dimensions=[2048,32000]` and `storage_row_stride_bytes=2176`, byte-for-byte identical across macOS, Linux, Windows, and ARM.
 
-## 3. Small-model inventory
+## 5. Readiness and inventory gates
 
-Scans local GGUF roots **without loading models**, dedupes overlapping roots, maps files back to `SMALL_MODEL_CANDIDATES.json`, and labels size/family/tokenizer/quant — so a filename never silently promotes support.
+**Inventory.** Scans local GGUF roots *without loading models*, dedupes overlapping roots, maps files back to `SMALL_MODEL_CANDIDATES.json`, and labels size/family/tokenizer/quant — so a filename never silently promotes support.
 
 ```bash
 node scripts/small-model-inventory.mjs \
@@ -69,11 +104,7 @@ node scripts/small-model-inventory.mjs \
   --markdown-out inventory.md
 ```
 
-**Output:** a JSON report (and optional Markdown) listing discovered GGUFs and the safe next action per row. Add `--root <dir>` to scan extra roots.
-
-## 4. Readiness gate
-
-Classifies each manifest row against an eager-materialization memory budget using `camelid inspect`, so oversized rows are flagged before any generation attempt.
+**Readiness.** Classifies each manifest row against an eager-materialization memory budget using `camelid inspect`, so oversized rows are flagged before any generation attempt.
 
 ```bash
 node scripts/small-model-readiness.mjs \
@@ -82,11 +113,11 @@ node scripts/small-model-readiness.mjs \
   --markdown-out readiness.md
 ```
 
-**Pass signal:** supported small rows classify as `load_and_generation_candidate`; oversized rows (e.g. 8B eager-load) classify `metadata_load_only_budget_blocked`. Tune with `--budget <bytes>`.
+**Pass signal:** supported small rows classify as `load_and_generation_candidate`; oversized rows (an 8B eager-load, say) classify `metadata_load_only_budget_blocked`. Tune with `--budget <bytes>`.
 
-## 5. Edge-prompt gate
+## 6. Edge-prompt gate
 
-Turns an edge-prompt audit artifact directory into a pass/fail gate report (prompt alignment, exact-match-until-stop, fixed-length).
+Turns an edge-prompt audit artifact directory into a pass/fail gate report — prompt alignment, exact-match-until-stop, fixed length.
 
 ```bash
 node scripts/edge-prompt-gate-report.mjs \
@@ -95,25 +126,33 @@ node scripts/edge-prompt-gate-report.mjs \
   --out gate-report.json
 ```
 
-**Pass signals:**
-- `prompt_alignment_gate=pass`
-- `exact_match_until_stop_gate=pass`
-- `fixed_length_gate=pass`
-- per extra case: `first_divergent_generated_token_index=-1`
+**Pass signals:** `prompt_alignment_gate=pass`, `exact_match_until_stop_gate=pass`, `fixed_length_gate=pass`, and per extra case `first_divergent_generated_token_index=-1`.
 
-## Other parity harnesses
+## The full harness set
 
-| Script | Row |
+| Script | Row / purpose |
 |---|---|
-| `scripts/chat-parity-tinyllama.mjs` | TinyLlama 1.1B Chat Q8_0 |
-| `scripts/chat-parity-llama3.mjs` | Llama 3.2 1B / 3B, Llama 3 8B (compact-header) |
-| `scripts/chat-parity-mistral.mjs` | Mistral 7B Instruct v0.3 Q8_0 |
-| `scripts/chat-parity-qwen3.mjs` | Qwen3 1.7B / 0.6B (ChatML, thinking-disabled) |
-| `scripts/tokenizer-parity-tinyllama.mjs` | TinyLlama tokenizer ids |
-| `scripts/check-output-projection-layout.mjs` | `output.weight` layout guardrail |
+| `chat-parity-tinyllama.mjs` | TinyLlama 1.1B Chat Q8_0 — the canonical gate |
+| `chat-parity-llama3.mjs` | Llama 3.2 1B / 3B, Llama 3 8B (compact-header) |
+| `chat-parity-mistral.mjs` | Mistral 7B Instruct v0.3 Q8_0 |
+| `chat-parity-qwen3.mjs` | Qwen3 dense rows (ChatML, thinking-disabled) |
+| `chat-parity-qwen3-kquant.mjs` | Qwen3 K-quant rows |
+| `chat-parity-qwen3-twophase.mjs` | Two-phase capture-oracle-then-compare, for rows too large to run both engines at once |
+| `chat-parity-gemma3.mjs` | Gemma 3 1B-It Q8_0 |
+| `chat-parity-phi3.mjs` | Phi-3-mini |
+| `chat-parity-mixtral.mjs` | Mixtral (active validation) |
+| `prism-chat-vision-parity.mjs` · `prism-cpu-parity.sh` | PrismML Bonsai, including the 27B vision path |
+| `dg-tokenizer-parity.sh` · `dg-encoder-parity.sh` · `dg-decode-parity.sh` · `dg-quant-parity.sh` | DiffusionGemma lane |
+| `capture-lfm2-parity-fixtures.mjs` | LFM2 fixtures |
+| `tokenizer-parity-tinyllama.mjs` · `llama3-tokenizer-reference.mjs` | Tokenizer id references |
+| `check-output-projection-layout.mjs` | `output.weight` layout guardrail |
+| `check-cuda-prefill-parity-gate.mjs` | CUDA prefill parity gate |
+| `verify-release-checksums.mjs` | Release artifact checksums |
 
-Most harnesses accept `--require-prompt-match --require-generated-match` to make any divergence a non-zero exit. The committed bundles these reproduce live under [`qa/evidence-bundles/`](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles) — see [[Compatibility & Evidence]] for the per-row anchors, and [`PARITY.md`](https://github.com/timtoole02/Camelid/blob/main/docs/benchmarks/PARITY.md) for the proof map.
+The committed bundles these reproduce live under [`qa/evidence-bundles/`](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles), each with a manifest, capability snapshot, parity JSON, and `SHA256SUMS`. See [[Compatibility & Evidence]] for the per-row anchors, and [`PARITY.md`](https://github.com/timtoole02/Camelid/blob/main/docs/benchmarks/PARITY.md) for the proof map.
+
+Cross-runtime determinism, agreement, and provability methodology is in [`docs/CONFORMANCE.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONFORMANCE.md).
 
 ---
 
-Next: [[Compatibility & Evidence]] · [[Contributing & Validation]]
+Next: [[Compatibility & Evidence]] · [[Contributing & Validation]] · [[Architecture]]

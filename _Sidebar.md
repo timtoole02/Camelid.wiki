@@ -3,27 +3,34 @@
 **Start here**
 - [[Home]]
 - [[Quick Start]]
+- [[Installation & Platforms]]
 
-**Support contract**
+**Use it**
+- [[Model Catalog]]
+- [[Interfaces]]
+- [[API Reference]]
+- [[Configuration & Deployment]]
+
+**The support contract**
 - [[Compatibility & Evidence]]
+- [[Reproducing Parity Audits]]
 - [[Roadmap & Promotion Criteria]]
 
-**Build & use**
-- [[API Reference]]
+**Under the hood**
 - [[Architecture]]
-- [[Reproducing Parity Audits]]
 - [[Contributing & Validation]]
 
 ---
 
-**Legend**
-🟢 Supported · 🟡 Acceptance target · ⚪ Evidence-only · ⚫ Groundwork
+**Support legend**
+🟢 Supported · 🟡 Acceptance target · ⚪ Evidence-only · ⚫ Fail-closed
 
 ---
 
 **Repo docs**
 - [Repository](https://github.com/timtoole02/Camelid)
+- [Latest release](https://github.com/timtoole02/Camelid/releases/latest)
 - [README](https://github.com/timtoole02/Camelid/blob/main/README.md)
 - [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md)
-- [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/STATUS.md)
+- [DOCS.md](https://github.com/timtoole02/Camelid/blob/main/DOCS.md)
 - [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)

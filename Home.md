@@ -1,70 +1,109 @@
 ![Camelid](https://github.com/timtoole02/Camelid/raw/main/assets/camelid-banner.png)
 
 [![CI](https://github.com/timtoole02/Camelid/actions/workflows/ci.yml/badge.svg)](https://github.com/timtoole02/Camelid/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/timtoole02/Camelid?display_name=tag)](https://github.com/timtoole02/Camelid/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/timtoole02/Camelid/blob/main/LICENSE)
 ![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg)
-![Platform: Apple Silicon · CPU](https://img.shields.io/badge/platform-Apple%20Silicon%20·%20CPU-lightgrey.svg)
+![Platforms: Windows · macOS · Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-64748b.svg)
 
-> Camelid is a Rust-native local LLM inference engine — GGUF in, OpenAI-style API out — that picks **trust over breadth**: every supported row is a single exact GGUF at a single quantization, gated on token-for-token parity with a reference implementation and backed by a committed evidence bundle. Anything not on the ledger **fails closed** with a typed error.
+> **Camelid runs supported GGUF language and vision models locally with a Rust-native engine.** Desktop app, browser chat, terminal UI, and an OpenAI-compatible API — all backed by the same single binary. No Python, Node.js, or Docker at runtime.
 
-This wiki **mirrors** the repo's source-of-truth docs; it never forks them. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links so it cannot drift. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
+Camelid's tokenizer, GGUF loader, CPU kernels, Metal path, and CUDA path are all implemented in this repository. Model inference runs on your hardware.
 
-## Release ledger (front and center)
+What makes Camelid unusual is the second half of the sentence: it supports **exact model files at exact quantizations**, each validated token-for-token against a pinned llama.cpp reference. A file outside the validated set fails closed with a typed error instead of quietly running an unverified path.
 
-Posture legend, used in every table on this wiki:
+## Install
 
-| Dot | Posture | Meaning |
+**Windows 10/11 (x86_64)** — signed per-user install, CUDA runtime bundled:
+
+```powershell
+irm https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-windows.ps1 | iex
+```
+
+**macOS 12+ (Apple Silicon)** — installs to `/Applications`; re-run to update:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-macos.sh | bash
+```
+
+Prefer the command line, or on Linux? Grab an engine archive from the [latest release](https://github.com/timtoole02/Camelid/releases/latest) and:
+
+```bash
+camelid pull 3b_instruct_q8
+camelid serve --model models/Llama-3.2-3B-Instruct-Q8_0.gguf
+```
+
+Full detail in **[[Quick Start]]** and **[[Installation & Platforms]]**.
+
+## Ways to use it
+
+| Interface | Start it with | Best for |
 |---|---|---|
-| 🟢 | **Supported** | Exact family + tokenizer + quant + API surface + evidence bundle are all in place. |
-| 🟡 | **Acceptance target** | The next exact lane chosen to prove — not runtime support yet. |
-| ⚪ | **Evidence-only** | Useful artifacts exist, but they do **not** promote this or any neighboring row. |
-| ⚫ | **Groundwork / fail-closed** | Implementation or recon exists, but the product says *not supported* and rejects the row. |
+| **Desktop app** | Install from above | Native app, bundled engine, Models page |
+| **Browser chat** | `camelid serve --model <gguf>` | Everyday local chat at `127.0.0.1:8181` |
+| **Terminal UI** | `camelid chat` | Shell and SSH workflows |
+| **HTTP API** | `camelid serve` | OpenAI-compatible integration |
+| **Agent mode** | `camelid chat --agent --model <gguf>` | Approval-gated tools in a repository |
+| **Workspace** (preview) | **Workspace** in the web UI | Read-only analysis of a local folder |
 
-### Supported exact rows
+See **[[Interfaces]]** for what each one does and where its boundaries are.
 
-Each row is one exact GGUF at one quantization. Support never inherits to a neighboring size, quant, tokenizer, or context length.
+## Platform and acceleration
 
-| Posture | Exact row | Quant | Serve lane | Checked context |
-|---|---|---|---|---|
-| 🟢 | **TinyLlama 1.1B Chat** | Q8_0 | single-node | 512 |
-| 🟢 | Llama 3.2 1B Instruct | Q8_0 | single-node | 512 / 1024 / 2048 / 4096 / 8192 |
-| 🟢 | Llama 3.2 3B Instruct | Q8_0 | single-node | 512 / 1024 / 2048 |
-| 🟢 | Llama 3 8B Instruct | Q8_0 | single-node | 512 / 1024 / 2048 |
-| 🟢 | Mistral 7B Instruct v0.3 | Q8_0 | single-node | 512 / 1024 / 2048 / 4096 / 8192 |
-| 🟢 | Qwen3 1.7B (ChatML, thinking-disabled) | Q8_0 | single-node | short chat smoke (1/5/50 tok) |
-| 🟢 | Qwen3 0.6B (ChatML, thinking-disabled) | Q8_0 | single-node | short chat smoke (1/5/50 tok) |
-| 🟢 | Gemma 4 E2B-It | Q8_0 | single-node (CPU + Metal) | 512 / 1024 / 2048 / 4096 / 8192 |
-| 🟢 | Gemma 4 E4B-It | Q8_0 | single-node (CPU + Metal) | 512 / 1024 / 2048 / 4096 / 8192 |
-| 🟢 | Gemma 4 12B-It | Q8_0 | two-Mac distributed | none (exact-row smoke) |
-| 🟢 | Gemma 4 26B-A4B-It QAT (128-expert MoE) | Q4_0 | two-Mac distributed | none (exact-row smoke) |
-
-> [!NOTE]
-> **TinyLlama 1.1B Chat Q8_0 is the canonical verified gate**, and the four-row core ledger is TinyLlama + the three Llama rows above. The Llama claims are *exact-row only* — there is **no broad Llama-family generation lane**. The Mistral, Qwen3, and Gemma 4 rows are independent exact-row claims, each with its own bundle. See [[Compatibility & Evidence]] for the per-row scope.
-
-### Fail-closed (by design)
-
-| Posture | Row(s) | Why |
+| Platform | Distribution | Acceleration |
 |---|---|---|
-| ⚪ | Mixtral-8x7B-Instruct-v0.1 Q8_0 | Active validation: bounded one-token MoE evidence only; later-generation diverges + continuation HTTP hang unresolved. |
-| 🟡 | Qwen2.5-7B-Instruct Q8_0, gemma-2-9b-it Q8_0 | Planned exact-row candidates; acquisition/tokenizer planning only. |
-| ⚫ | Other Qwen3 sizes/variants, Qwen3-MoE (A3B), thinking-mode generation | No exact-row evidence. |
-| ⚫ | Gemma 4 26B-A4B **Q8_0** (26.9 GB), 31B, MTP/drafter rows, **DiffusionGemma 26B-A4B** | Over the 2×16 GB envelope, or a non-autoregressive architecture. |
-| ⚫ | All other quantizations, multimodal input | Not validated in v0.1. |
+| Windows x86_64 | Desktop installer, portable app, engine archive | CUDA on validated paths; CPU fallback |
+| macOS Apple Silicon | Desktop DMG, engine archive | Metal and CPU |
+| Linux x86_64 | Engine archive | CUDA compiled in; CPU fallback |
 
-## Start here (reading path)
+Acceleration claims are row- and configuration-specific — a GPU lane is validated per model row, per recorded GPU. See [[Compatibility & Evidence]] before relying on a particular GPU/model/quant combination.
 
-1. **[[Quick Start]]** — build/run the supported TinyLlama Q8_0 path and see the first token.
-2. **[[Compatibility & Evidence]]** — what "exact-row support" means and how to read the ledger.
-3. **[[API Reference]]** — the OpenAI-style and health/discovery endpoints.
-4. **[[Architecture]]** — module boundaries and the inference flow.
-5. **[[Reproducing Parity Audits]]** — run the parity harnesses yourself.
-6. **[[Roadmap & Promotion Criteria]]** — what each non-supported row must satisfy to move.
-7. **[[Contributing & Validation]]** — the validation gate and the naming/credit rules.
+## Models
+
+`camelid pull` ships a curated catalog of around thirty hash-pinned GGUFs spanning `llama`, `qwen3`, `qwen25`, `qwen35`, `gemma3`, `gemma4`, `phi3`, and `command-r` architectures, at quantizations from Q8_0 down through K-quants, i-quants, and PrismML ternary formats.
+
+Good starting points:
+
+| Goal | Model | Pull ID |
+|---|---|---|
+| Smallest end-to-end test (~1.2 GB) | TinyLlama 1.1B Chat Q8_0 | `tinyllama` |
+| **Recommended first model** | Llama 3.2 3B Instruct Q8_0 | `3b_instruct_q8` |
+| Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral` |
+| Reasoning and coding on a small budget | Qwen3 4B Q4_K_M | `qwen3_4b_q4` |
+| Compact PrismML GPU model | Bonsai 4B Q1_0 | `bonsai_4b_q1` |
+| Browser/API vision | Bonsai 27B Q1_0 | `bonsai_27b_q1` |
+
+The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
+
+> [!IMPORTANT]
+> **The catalog and the support ledger are different lists.** Everything in the catalog downloads and loads. A smaller set carries a *validated* exact-row support claim. [[Model Catalog]] marks which is which; [[Compatibility & Evidence]] is the contract.
+
+## Two reading paths
+
+**I want to use Camelid**
+
+1. **[[Quick Start]]** — install, pull a model, first token.
+2. **[[Installation & Platforms]]** — distributions, acceleration, building from source.
+3. **[[Model Catalog]]** — what to download and how big it is.
+4. **[[Interfaces]]** — desktop, browser, terminal, agent, workspace.
+5. **[[API Reference]]** — the OpenAI-compatible surface and everything else on the port.
+6. **[[Configuration & Deployment]]** — flags, env vars, API keys, TLS, remote serving.
+
+**I want to audit Camelid's claims**
+
+1. **[[Compatibility & Evidence]]** — what "exact-row support" means and the live ledger.
+2. **[[Reproducing Parity Audits]]** — run the same harnesses the project gates on.
+3. **[[Architecture]]** — module boundaries, execution lanes, the inference path.
+4. **[[Roadmap & Promotion Criteria]]** — what a row must satisfy before its claim moves.
+5. **[[Contributing & Validation]]** — the validation gate and the naming/credit rules.
 
 ## Source-of-truth docs
 
+This wiki **mirrors** the repo's docs; it never forks them. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links so it cannot drift. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
+
 - [README](https://github.com/timtoole02/Camelid/blob/main/README.md) · [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) (authoritative) · [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) · [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)
-- [SUPPORT_MATRIX_v0.1.md](https://github.com/timtoole02/Camelid/blob/main/SUPPORT_MATRIX_v0.1.md) · [ARCHITECTURE.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/ARCHITECTURE.md) · [DOCS.md](https://github.com/timtoole02/Camelid/blob/main/DOCS.md)
+- [DOCS.md](https://github.com/timtoole02/Camelid/blob/main/DOCS.md) (documentation index) · [CONFIGURATION.md](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md) · [ARCHITECTURE.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/ARCHITECTURE.md)
+- [RECEIPTS.md](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md) · [BENCHMARKS.md](https://github.com/timtoole02/Camelid/blob/main/docs/benchmarks/BENCHMARKS.md) · [SUPPORT_MATRIX_v0.1.md](https://github.com/timtoole02/Camelid/blob/main/SUPPORT_MATRIX_v0.1.md)
 
 > [!IMPORTANT]
 > **Naming:** the crate, binary, and command are all `camelid` (env vars `CAMELID_*`). The legacy name `backendinference` is forbidden by the repo's public-scrub CI — see decision [D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md).
