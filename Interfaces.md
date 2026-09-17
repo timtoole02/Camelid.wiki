@@ -3,9 +3,11 @@
 > Camelid is one engine behind five front doors. This page covers what each one is for, how to start it, and where its boundaries are.
 
 **Contents**
+
 - [At a glance](#at-a-glance)
 - [Desktop app](#desktop-app)
 - [Browser chat](#browser-chat)
+- [Code in Chat](#code-in-chat)
 - [Terminal UI](#terminal-ui)
 - [Agent mode](#agent-mode)
 - [Workspace](#workspace)
@@ -19,10 +21,11 @@
 | **Browser chat** | `camelid serve --model <gguf>` | Everyday local chat |
 | **Terminal UI** | `camelid chat` | Shell and SSH workflows |
 | **HTTP API** | `camelid serve` | Integrating local inference into your own tools |
+| **Code in Chat** | **Code** in the local web UI | Reviewed project edits, commands, checks, and Undo |
 | **Agent mode** | `camelid chat --agent --model <gguf>` | Approval-gated tools in a repository |
 | **Workspace** (preview) | **Workspace** in the web UI, or `camelid workspace ask` | Read-only analysis of a local folder |
 
-All of them talk to the same engine and the same [[API Reference|HTTP API]]. Nothing is a separate runtime.
+These interfaces use the same Camelid engine and [[HTTP API|API Reference]]. Desktop launches the engine as a sidecar.
 
 ## Desktop app
 
@@ -47,7 +50,13 @@ The React/Vite UI is compiled into the binary, so it is served from the same por
 
 The chat surface includes live token counts, reasoning-token accounting for thinking-capable rows, an API-key field for authenticated servers, the **Inference Observatory** (driven by `/api/telemetry/stream`), and image attachment on vision-capable rows.
 
-Chat is enabled only when `/api/capabilities` reports exact-row support **and** `/v1/health` reports `loaded_now=true generation_ready=true`. A route existing is never enough to unlock it.
+Use `/api/capabilities` together with `/v1/health` to distinguish admission, loaded state, generation readiness, and support. Runnable rows may permit chat while retaining an amber numerical-variance warning. A route existing does not establish readiness or verified support.
+
+See [[Chat Features]] for voice input, project context, connected MCP tools, conversation files, and Changes. For another device, see [[Remote Chat]].
+
+## Code in Chat
+
+Choose **Code**, select a project folder, and describe the task. The server runs the Rust agent loop, shows real helper assignments, and pauses for file diffs and optional commands. Code requires an exact certified tool-capable artifact, a loopback engine, and local same-origin requests. [[Code in Chat]] covers approvals, checks, preview, follow-ups, and Undo.
 
 ## Terminal UI
 
@@ -98,7 +107,7 @@ camelid agent exec "summarize the failing tests"      # headless
 
 **Boundaries.** Agent mode requires a model marked `tool_capable` in the ledger, backed by a current `qa/agent-eval` PASS receipt — it refuses rows without one. The context envelope is the bounded 8192-token window the supported rows are validated to, and compaction targets it. macOS is the live-lane-evidenced host; Windows and Linux builds are CI-validated. Model quality beyond the receipted battery is not a claim — a 4B model remains a 4B model. Agent mode is a client-side loop over the already-validated serve lane and adds no token-level claim of its own.
 
-Campaign record: [`DROVER_RECON.md`](https://github.com/timtoole02/Camelid/blob/main/DROVER_RECON.md).
+Campaign record: [`DROVER_RECON.md`](https://github.com/timtoole02/Camelid/blob/main/docs/archive/campaigns/DROVER_RECON.md).
 
 ## Workspace
 
@@ -125,20 +134,15 @@ Contract: [`docs/architecture/WORKSPACE_CLI.md`](https://github.com/timtoole02/C
 
 ## Fabric: one address, several nodes
 
-`camelid fabric serve` puts a single HTTP address in front of several independent Camelid nodes, placing whole requests onto whichever node serves them:
+`camelid fabric serve` provides one address for request placement across independent nodes. It supports SSE streaming, separate client and node authentication, TLS on each hop, and a reloadable node list. Its default client listener is `127.0.0.1:8282`.
 
 ```bash
-camelid fabric serve --node a=host-a --node b=host-b --addr 127.0.0.1:8282
+camelid fabric serve --node a=127.0.0.1:8181 --node b=127.0.0.1:8182
 ```
 
-Defaults to `127.0.0.1:8282`. Companion commands: `fabric status`, `fabric route`, `fabric run`.
+Remote node transport requires CA-pinned TLS or explicit cleartext acknowledgement. See [[Configuration & Deployment]] and the [Fabric guide](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md#fabric-proxy-policy) before connecting other machines. Companion commands include `fabric status`, `fabric route`, `fabric run`, and `fabric compare`.
 
-> [!WARNING]
-> Two limits are deliberate. **The proxy has no key of its own and authenticates no client** — the `--allow-unauthenticated-remote` acknowledgement is the only way to bind it to a routable address, and it should only be used behind something that does authenticate. And `--bearer` (or `CAMELID_API_KEY`) is the token the proxy presents *to its nodes*: a node started with `--api-key` needs it, because `/v1/health` is exempt from that node's auth, so without a token the node looks ready and then answers every forwarded request with 401.
-
-Request bodies are bounded at the same 16 MiB default a node uses. Streaming requests are refused with 400 rather than half-supported. Configuration: [[Configuration & Deployment]].
-
-Fabric is request placement across independent nodes. It is not the same thing as the **two-Mac distributed lane**, which shards one model's layers across two hosts for memory headroom — see [[Architecture]].
+Fabric places entire requests. The separate distributed Gemma lane splits one model's layers across hosts; see [[Architecture]].
 
 ---
 

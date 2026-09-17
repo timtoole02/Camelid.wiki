@@ -3,10 +3,11 @@
 > How Camelid decides what it may call "supported", what "exact-row support" means, and why *same family / same quant / same tokenizer is not enough*. The authoritative contract is [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md); this page summarizes and links it.
 
 **Contents**
+
 - [The one release question](#the-one-release-question)
 - [Posture legend](#posture-legend)
 - [The live ledger](#the-live-ledger)
-- [Not yet supported](#not-yet-supported)
+- [Runnable and not-yet-supported rows](#runnable-and-not-yet-supported-rows)
 - [What "exact-row support" means](#what-exact-row-support-means)
 - [Platform and GPU claims](#platform-and-gpu-claims)
 - [The governing rules](#the-governing-rules)
@@ -19,7 +20,7 @@
 
 `COMPATIBILITY.md` exists to answer a single question: **may Camelid honestly say this exact lane is supported yet?** README copy, `/api/capabilities`, frontend readiness text, and this wiki all mirror that ledger. If any surface sounds broader, it is stale and must be brought back to the ledger.
 
-This page is a summary of a document that runs to several thousand lines of per-row detail. For any row you actually depend on, read its entry in `COMPATIBILITY.md` — the qualifiers are the point.
+This page summarizes the current support contract and selected evidence. For any row you actually depend on, read its entry in `COMPATIBILITY.md` — the qualifiers are the point.
 
 ## Posture legend
 
@@ -27,6 +28,7 @@ This page is a summary of a document that runs to several thousand lines of per-
 |---|---|---|
 | 🟢 | **Supported** | The exact model file, tokenizer path, quantization, API surface, and evidence bundle are all in place. |
 | 🟡 | **Acceptance target** | Camelid has *chosen* the next exact lane to prove — runtime support does not exist yet. |
+| 🟠 | **Runnable with numerical variance** | Admitted for local chat with disclosed reference-output differences; not Verified/Supported, with no inherited tools or broader-context claim. |
 | ⚪ | **Evidence-only / active validation** | The row has useful artifacts, but they do not promote it or any neighbor. |
 | ⚫ | **Groundwork / fail-closed** | Implementation or recon pieces exist, but the product must still say *not supported*. |
 
@@ -73,10 +75,11 @@ Read each row literally: the claim is bounded to its checked envelope and nothin
 |---|---|---|
 | 🟢 | Gemma 3 1B-It Q8_0 | Supported exact-row smoke on the Metal GPU-resident serve lane, which is the **default** lane for this row on a Metal host |
 | 🟢 | Gemma 4 E2B-It Q8_0 | Supported exact-row smoke — five-prompt greedy parity vs pinned llama.cpp `5d56eff` on **CPU and Metal GPU-resident**, reference-exact template shapes, API/streaming smoke |
-| 🟢 | Gemma 4 E4B-It Q8_0 | As E2B-It; the QAT `q4_0` row runs the same GPU-resident path |
+| 🟢 | Gemma 4 E4B-It Q8_0 | As E2B-It; checked 512/1024/2048/4096/8192 context packs are promoted for these two exact Q8_0 rows only. |
 | 🟢 | DiffusionGemma 26B-A4B-It Q4_K_M | Supported (experimental) via the dedicated `camelid diffusion-gemma-chat` lane, CPU-pure build only |
 | ⚪ | Gemma 4 12B-It Q8_0 | Active validation, two-Mac distributed lane **only** — not promoted to support |
-| ⚪ | Gemma 4 26B-A4B-It QAT Q4_0 | Active validation, two-Mac distributed lane **only** — not promoted to support |
+| ⚪ | Gemma 4 26B-A4B-It QAT Q4_0 | Distributed active-validation evidence; also available on one tested 16 GB M4 through opt-in Ghost-MoE, experimental with no parity guarantee. |
+| ⚪ | Gemma 4 12B-It QAT Q4_0 | Single tested 16 GB M4 Metal lane; validation pending. Distinct from the Q8_0 distributed artifact. |
 
 ### PrismML Bonsai
 
@@ -92,21 +95,24 @@ All seven rows are supported exact-row chat smoke on **macOS Apple Silicon Metal
 
 | Posture | Row | Status |
 |---|---|---|
-| ⚪ | LFM2.5-2.6B Q8_0 | Active validation, **not promoted**. First `lfm2` row; serves through a GPU-resident Metal lane by default on Apple Silicon (opt out with `CAMELID_LFM2_METAL=0`) |
+| 🟢 | LFM2.5-2.6B Q8_0 | Supported exact-row chat smoke on Windows x86_64 runnable CPU and one tested Apple M4 / macOS 26.5 arm64 resident-Metal lane. Exact 512-token prompt + 8-token oracle and API/WebUI/SSE smoke; raw completions, tools, context above 512, CUDA, and other Apple hardware remain unclaimed. |
+| 🟢 | Phi-3-mini-4k-instruct Q8_0 | Supported exact-row smoke on Windows x86_64 CPU-reference prefill/decode only; exact five-token oracle and API readiness. No bounded context, tools, performance, macOS, or Linux claim. |
+| 🟢 | Nomic Embed Text v1.5 Q8_0 | Exact CPU embedding/reranking row; optional Workspace semantic retrieval. No generic encoder, cross-encoder, or GPU claim. |
 | ⚪ | Mixtral-8x7B-Instruct-v0.1 Q8_0 | Active validation — bounded one-token MoE evidence only; later-generation divergence and a continuation HTTP hang remain unresolved |
 
-## Not yet supported
+## Runnable and not-yet-supported rows
 
-| Posture | Row(s) | Why |
+| Posture | Row(s) | Boundary |
 |---|---|---|
-| 🟡 | Qwen2.5-7B-Instruct Q8_0 · gemma-2-9b-it Q8_0 | Planned exact-row candidates; acquisition/tokenizer planning only |
-| ⚫ | Phi-3-mini-4k-instruct Q8_0 | **Formal HOLD** — in the pull catalog and loads on the experimental lane, but holds no `/api/capabilities` row. Prompt-token parity passes; two blockers stand: an SPM rstrip seam on chat special tokens (whose fix would touch the shared SPM tokenizer under parity-locked rows) and temperature-0 non-determinism on this row. Sealed verdict: `qa/muster/HOLD-phi3-mini-4k-instruct-q8_0.json` |
-| ⚫ | Gemma 4 26B-A4B **Q8_0** (26.9 GB), 31B, `gemma4-assistant` MTP rows | Over the 2×16 GB envelope, or no oracle exists. Typed errors |
-| ⚫ | Neighboring quantizations of certified rows | Each quant needs its own row-specific parity bundle |
-| ⚫ | Remote image URLs, multiple images, audio/video, vision-plus-tools | Typed `unsupported_*` |
-| ⚫ | Unrecognized quantization formats | Fail closed |
+| Verified runnable | Gemma 2 9B-It Q8_0, exact hash-pinned lowercase filename | Tokenizer/template, load, six short greedy oracle probes, and guarded API/WebUI checks pass. Supported promotion still needs bounded context, broader performance, and portability. |
+| 🟠 Runnable with numerical variance | LFM2.5 1.2B Thinking Q8_0; Gemma 3 4B-It Q8_0; Llama 3.1 8B Instruct Q8_0; Qwen 2.5 0.5B/1.5B Instruct Q8_0; Qwen 3.5 4B/9B Q8_0; DeepSeek R1 Distill Qwen 1.5B Q8_0; Aya Expanse 8B Q4_K_M | Nine hash-pinned Phase 2 rows use the normal download/load/chat path with an amber warning. At least one strict greedy probe differs from the reference; Verified/Supported, tools, and broader-context claims remain held. |
+| ⚪ Validation pending / hold | Mistral Nemo Instruct 2407 Q4_K_M; Qwen3 14B Q4_K_M; DeepSeek R1 0528 Qwen3 8B Q4_K_M | Downloadable but not supported. Row-specific cross-backend divergence, missing external oracle, or template/tool-renderer gaps remain. |
+| ⚪ Groundwork | BitNet b1.58 2B 4T I2_S; BitNet Embedding 0.6B/270M I2_S | Canonical I2_S graph execution and CPU/Metal/CUDA projections exist; exact reference parity and bounded-context/vector receipts remain outstanding. No support for separately permuted BitNet.cpp TL files is implied. |
+| 🟡 Acceptance target | Qwen2.5-7B-Instruct Q8_0 | Planned exact row; no family-wide promotion. |
+| ⚫ Blocked | Gemma 4 26B-A4B Q8_0 / 31B and unsupported MTP paths | Memory-envelope or named acceptance blockers; other quantizations and experimental runtime work do not remove these boundaries. |
+| ⚫ Unsupported request shapes | Remote image URLs, multiple images, vision-plus-tools, audio/video in Chat Completions | Typed errors. Voice dictation is a separate speech API; see [[Chat Features]]. |
 
-Some catalog rows — Phi-3, the DeepSeek R1 distills, Qwen2.5 Coder, Command R — download and run without carrying a full exact-row parity claim in the at-a-glance contract. Phi-3 is the one with a formally sealed HOLD; the others simply have no ledger row yet. See [[Model Catalog]] for the catalog-vs-ledger distinction, and check `/api/capabilities` for what a loaded row actually reports.
+Catalog availability, capacity, runtime admission, and verified support are separate questions. Read the exact row and inspect the installed build's `/api/capabilities` rather than inferring support from a download, architecture name, or green load operation. [[Model Catalog]] links the current files and setup instructions.
 
 ## What "exact-row support" means
 
@@ -125,18 +131,11 @@ A "row" is **one exact GGUF at one quantization**, identified down to family, si
 
 ## Platform and GPU claims
 
-Platform support is row-exact too. Camelid's primary validated hosts are macOS (Apple Silicon / Metal) and Ubuntu x86_64; **Windows x86_64 is a tracked platform** with its own artifact-backed evidence.
+An engine archive or successful CI build proves packaging or compilation, not every model on that platform. Match a claim to its recorded host, exact artifact hash, execution plan, prompt/output envelope, and comparator revision.
 
-**Windows CPU (MSVC).** The repo-health gate is green on `windows-latest` in CI. TinyLlama reproduces the same output-projection layout, first-token, and 50-token parity as the other hosts. The four dense Qwen3 Q8_0 ChatML rows (0.6B/1.7B/4B/8B) are parity-validated on both the scalar reference path and the AVX2 Q8 path, which is bit-identical to scalar.
+The LFM2.5 receipt is specific to Windows x86_64 runnable CPU and one Apple M4 / macOS 26.5 resident-Metal host. The Phi-3 receipt is Windows CPU-reference only. The CUDA batching/residency gate is separate: an RTX 4060 Laptop GPU (8 GiB), CUDA/NVRTC 12.9, two named Llama artifacts, and context capped at 512. Earlier CUDA row evidence may name a different GPU and cannot be carried across devices automatically.
 
-**Windows CUDA.** Experimental. The same four Qwen3 rows are GPU-parity-validated — GPU decode and single-shot prefill token-and-text-identical to the CPU reference — on an **RTX 3060 Laptop GPU (6 GB), driver 576.83, CUDA 12.9**.
-
-> [!IMPORTANT]
-> CUDA results are **specific to the recorded GPU, driver, and CUDA version**. f32 reduction order is GPU-specific, so other cards are not covered by those bundles. Compiling the CUDA path into a build is a build-wiring fact, not a support claim. No Windows throughput is claimed.
-
-**Known Windows gaps:** WebUI/frontend smoke, longer/model-native context, thinking mode, and Windows parity bundles for the Llama 3.2 1B/3B rows. Those lanes generate correctly and agree with the GPU lane, but their Windows bundles are still follow-up.
-
-**Comparator caveat.** The Windows bundles compare against on-disk llama.cpp `9632` (`acd79d603`), not the `5d56eff` pinned by the macOS/Ubuntu Qwen3 bundles. That is a fresh per-platform parity claim, not bit-exact continuity with the earlier bundles.
+Comparators also vary: Windows receipts often pin llama.cpp `acd79d603` (b9632), while earlier Gemma/Qwen bundles use `5d56eff`. A result against another build is a fresh comparison, not a reproduction of the original bundle. Follow the exact manifest for each claim.
 
 ## The governing rules
 
@@ -148,9 +147,14 @@ Three rules keep every surface honest:
 
 ## Evidence anchors
 
-Every supported claim traces to a committed bundle under [`qa/evidence-bundles/`](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles), each carrying a manifest, capability snapshot, parity JSON, and `SHA256SUMS`.
+Supported claims trace to committed evidence, including bundles under [`qa/evidence-bundles/`](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles), and row-specific qualification receipts under [`qa/model-qualification/`](https://github.com/timtoole02/Camelid/tree/main/qa/model-qualification). Bundle formats differ; inspect the manifest, capability snapshot, parity output, and checksums where provided.
 
-The canonical index of durable anchors is maintained in exactly one place so it cannot drift: [`STATUS.md` → Durable evidence anchors](https://github.com/timtoole02/Camelid/blob/main/STATUS.md#durable-evidence-anchors).
+The canonical index of durable anchors is maintained in exactly one place so it cannot drift: [`STATUS.md` → Durable evidence anchors](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md#durable-evidence-anchors).
+
+Recent exact-row anchors:
+
+- [LFM2.5 Windows CPU promotion](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles/lfm2-2.6b-q8-phase1-promotion-20260810) and [tested M4 Metal receipt](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles/lfm2-2.6b-q8-macos-metal-20260810-head-d31e5cb0).
+- [Phi-3 Windows CPU qualification](https://github.com/timtoole02/Camelid/blob/main/qa/model-qualification/phi3-mini-windows-support-20260811.json).
 
 Row-specific collections worth knowing:
 
@@ -158,7 +162,7 @@ Row-specific collections worth knowing:
 - [`qa/ornith/`](https://github.com/timtoole02/Camelid/tree/main/qa/ornith) — Ornith/`qwen35` parity, tool-call, and constrained-VRAM receipts
 - [`qa/agent-eval/`](https://github.com/timtoole02/Camelid/tree/main/qa/agent-eval) — the per-row PASS receipts that are the promotion basis for `tool_capable`
 
-To reproduce these yourself, see [[Reproducing Parity Audits]]. For per-row blocker detail, see [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) and [`FULL_SUPPORT_BLOCKER_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/FULL_SUPPORT_BLOCKER_MATRIX.md).
+To reproduce these yourself, see [[Reproducing Parity Audits]]. For per-row blocker detail, see [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md) and [`FULL_SUPPORT_BLOCKER_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/docs/archive/campaigns/FULL_SUPPORT_BLOCKER_MATRIX.md).
 
 ---
 

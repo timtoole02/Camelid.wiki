@@ -1,8 +1,9 @@
 # API Reference
 
-> The full HTTP surface `camelid serve` exposes on `127.0.0.1:8181`: OpenAI-compatible generation, the Responses API, embeddings and reranking, model and catalog management, runtime controls, Workspace, a partial llama-server compatibility layer, Prometheus metrics, and the routes that still **fail closed**. Routes are extracted from `src/api/`. Base URL below is `http://127.0.0.1:8181`.
+> A guide to the HTTP surface `camelid serve` exposes on `127.0.0.1:8181`: OpenAI-compatible generation, the Responses API, embeddings and reranking, model and catalog management, runtime controls, Workspace, a partial llama-server compatibility layer, Prometheus metrics, and the routes that still **fail closed**. Routes are extracted from `src/api/`. Base URL below is `http://127.0.0.1:8181`.
 
 **Contents**
+
 - [Health & discovery](#health--discovery)
 - [OpenAI-compatible generation](#openai-compatible-generation)
 - [Responses & Conversations](#responses--conversations)
@@ -13,10 +14,11 @@
 - [Workspace & agent](#workspace--agent)
 - [llama-server compatibility](#llama-server-compatibility)
 - [Fail-closed routes](#fail-closed-routes)
+- [Local product APIs](#local-product-apis)
 - [Authentication](#authentication)
 
 > [!NOTE]
-> Camelid exposes a **narrow but real** OpenAI-compatible subset. Unsupported fields and routes return **typed errors** rather than fake output. `/api/capabilities` mirrors the [[Compatibility & Evidence|support ledger]] row for row and is the machine-readable answer to what this build supports right now.
+> Camelid exposes a **narrow but real** OpenAI-compatible subset. Unsupported fields and routes return **typed errors** rather than fake output. `/api/capabilities` mirrors the [[support ledger|Compatibility & Evidence]] row for row and is the machine-readable answer to what this build supports right now.
 
 ## Health & discovery
 
@@ -36,7 +38,7 @@ curl -s http://127.0.0.1:8181/api/capabilities
 curl -s http://127.0.0.1:8181/api/execution-plan
 ```
 
-Frontend chat readiness requires **both** exact-row support in `/api/capabilities` and `/v1/health` reporting `loaded_now=true generation_ready=true`. Route presence alone never unlocks readiness.
+Check `/api/capabilities` for model admission and support level, and `/v1/health` for loaded/generation/vision readiness. Admitted runnable rows can permit chat without a Verified/Supported label. Route presence alone does not establish readiness.
 
 ## OpenAI-compatible generation
 
@@ -66,11 +68,11 @@ Supported on these routes:
 - **Vision.** The hash-pinned Bonsai 27B Q1/Q2 rows accept one local PNG/JPEG `image_url` data part when `/v1/health` reports `vision_ready=true`. Remote URLs, multiple images, and audio/video are typed-unsupported.
 
 > [!NOTE]
-> **Parity receipts:** add `"camelid_receipt": true` to a greedy request to emit a sealed, independently re-verifiable record of the run (`camelid verify-receipt`). Sampled runs are stamped `reproducible: false`. A receipt verifies one request — it never changes the support ledger. See [`RECEIPTS.md`](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md).
+> **Parity receipts:** add `"camelid_receipt": true` to a greedy request to emit a sealed, independently re-verifiable record of the run (`camelid verify-receipt`). Sampled runs are stamped `reproducible: false`. A receipt verifies one request — it never changes the support ledger. See [`RECEIPTS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/reference/RECEIPTS.md).
 
 ## Responses & Conversations
 
-The OpenAI Responses API is supported as a **stateless subset**, mapped onto the same evidence-gated generation core.
+The Responses API is **stateless by default**, with opt-in durable SQLite state in the current implementation. Generation uses the same evidence-gated chat core. The [Responses storage contract](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/RESPONSES_STORAGE.md) documents persistence; model-support claims remain separate.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -81,7 +83,15 @@ The OpenAI Responses API is supported as a **stateless subset**, mapped onto the
 | GET · POST | `/v1/conversations/:id/items` | List or append conversation items. |
 | GET · DELETE | `/v1/conversations/:id/items/:item_id` | Fetch or delete one item. |
 
-Manual `function_call` / `function_call_output` continuation items are supported. `previous_response_id`, server-side conversation threading into generation, `store: true`, background mode, hosted built-in tools, and multimodal input remain typed-unsupported. Optional local SQLite storage backs the stored objects.
+Manual `function_call` / `function_call_output` continuation items are supported. Current persistence behavior is:
+
+- Omitted `store` or `store: false` does not save a retrievable Response; `store: true` saves the terminal Response and its reconstructed context.
+- `previous_response_id` loads a stored context and appends the current input. Prior `instructions` are not inherited.
+- A `conversation` ID loads ordered conversation items and appends the current input/output, even with `store: false`. It cannot be combined with `previous_response_id`.
+- `Idempotency-Key` requires `store: true`: the same request replays the saved Response, while reuse with a different request returns `409 idempotency_key_conflict`.
+- Streaming persistence commits before the terminal completed/incomplete event. An early disconnect does not leave a partial Response or conversation turn.
+
+`CAMELID_RESPONSES_DB` selects the SQLite path. Storage limits (512 canonical items, 1 MiB per item, 8 MiB reconstructed context) do not replace the loaded model's token/context gate. Background jobs, hosted built-in tools, and multimodal Responses input remain unsupported. These implementation details follow the current storage guide and adapter; older stateless-only summary bullets in the compatibility document have not caught up.
 
 ## Embeddings & reranking
 
@@ -124,7 +134,7 @@ curl -s http://127.0.0.1:8181/api/models/tokenizer/encode \
 curl -s -X POST http://127.0.0.1:8181/api/models/unload
 ```
 
-Relative paths resolve against the models directory; absolute paths are used as given. See [[Installation & Platforms]].
+Relative paths that exist from the working directory are used there; otherwise the models directory is the fallback. Absolute paths are used as given. The restricted LAN model selector accepts only permitted direct filenames in the models directory. See [[Installation & Platforms]].
 
 ## Model catalog
 
@@ -210,20 +220,25 @@ Registered for client compatibility but **typed-unsupported** — each returns a
 
 Multimodal chat content outside the supported Bonsai 27B single-image path is rejected with `unsupported_multimodal_content`.
 
-> [!IMPORTANT]
-> **Changed since the previous wiki:** `/v1/embeddings`, `/v1/rerank`, `/v1/responses`, and `/metrics` were previously documented as fail-closed. All four are now implemented — see the sections above.
+## Local product APIs
+
+These complement the generation API. Coding, Changes, MCP, and Workspace retain their own local-authority checks; a server API key alone does not enable them remotely.
+
+| Surface | Routes | Guide |
+|---|---|---|
+| Code sessions | `/api/agent/coding/sessions`, per-session messages, events, control, approvals, project settings, preview, and deletion; `POST /api/agent/coding/folders` | [[Code in Chat]] and [HTTP contract](https://github.com/timtoole02/Camelid/blob/main/docs/AGENTIC_CODING.md#http-interface) |
+| Reviewed file changes | `GET/POST /api/changes`; per-review fetch, decision, Undo, and deletion | [Changes API](https://github.com/timtoole02/Camelid/blob/main/docs/OUTPUTS_AND_CHANGES.md#scope-and-storage) |
+| Connected MCP tools | `/api/mcp/connections` and `/api/mcp/calls`, including connect/disconnect, discovery tests, and single-use decisions | [MCP API](https://github.com/timtoole02/Camelid/blob/main/docs/MCP.md#local-api) |
+| Voice dictation | `GET /api/speech/status`, `POST /api/speech/install`, `POST /api/speech/transcribe` | [Voice input](https://github.com/timtoole02/Camelid/blob/main/docs/voice-input.md#api) |
+| Public-web research | `POST /api/web/research` | [Web Auto configuration](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md#optional-github-quota-credential-for-web-auto) |
+
+Speech transcription accepts a raw mono PCM16 WAV body (`audio/wav`), 8–96 kHz and 0.2–30 seconds, and returns `{ "text": "..." }`. It is a separate Rust speech pipeline, not multimodal audio input to Chat Completions. The restricted LAN surface permits authenticated speech status and transcription; install the speech model on the host's full interface.
 
 ## Authentication
 
-Anonymous loopback serving is the default. A non-loopback address is refused unless you configure a key or explicitly acknowledge an externally protected deployment:
+Anonymous loopback serving is the default. A non-loopback listener requires a key plus TLS, unless each missing protection is explicitly acknowledged. Clients send `Authorization: Bearer <key>` or `X-API-Key: <key>`. Health and embedded UI assets remain public; protected APIs require the key.
 
-```bash
-camelid serve --addr 0.0.0.0:8181 --api-key-file ./camelid-api.key
-```
-
-Clients send either `Authorization: Bearer <key>` or `X-API-Key: <key>`. Health and embedded same-origin UI assets stay public; API routes including `/metrics` require the key. The bundled browser UI does not persist or inject the server key — use an API client or an authenticating reverse proxy for authenticated remote deployments.
-
-Full detail, plus TLS, CORS, and request limits: [[Configuration & Deployment]].
+The browser UI saves an entered key in that browser and injects it only for the configured API origin. For production TLS, private LAN Chat, Tailscale, CORS, and request ceilings, see [[Configuration & Deployment]] and [[Remote Chat]]. `--lan-chat-only` deliberately exposes a smaller route set than this page describes.
 
 ---
 

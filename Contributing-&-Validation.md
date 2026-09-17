@@ -3,6 +3,7 @@
 > The validation gate every change must pass, the docs-only check, and the naming and credit rules that keep Camelid's claims honest. Source: [`CONTRIBUTING.md`](https://github.com/timtoole02/Camelid/blob/main/CONTRIBUTING.md) and [`docs/CONTRIBUTOR_QUICKSTART.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONTRIBUTOR_QUICKSTART.md).
 
 **Contents**
+
 - [First principles](#first-principles)
 - [Before you start](#before-you-start)
 - [Setup](#setup)
@@ -31,7 +32,7 @@ If your change affects model support, tokenizer behavior, generation semantics, 
 
 1. Read [`README.md`](https://github.com/timtoole02/Camelid/blob/main/README.md) for the current public support contract.
 2. Check [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) for the evidence-based support matrix.
-3. Review [`ROADMAP.md`](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md) and [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) for current priorities and open work.
+3. Review [`ROADMAP.md`](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md) and [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md) for current priorities and open work.
 4. Read [`docs/CONTRIBUTOR_QUICKSTART.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONTRIBUTOR_QUICKSTART.md) for the shortest safe local setup path.
 
 ## Setup
@@ -47,7 +48,7 @@ cd frontend && npm ci && npm run build
 ```
 
 > [!NOTE]
-> Camelid requires Rust/Cargo **1.87+** (the toolchain is pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml)). On Ubuntu hosts exposing an older distro `cargo` on `/usr/bin`, `source "$HOME/.cargo/env"` first, or use `scripts/with-rustup-cargo.sh build` / `scripts/with-rustup-cargo.sh test --all-targets --all-features`.
+> Use the pinned **Rust 1.95.0** toolchain; the crate's 1.89 MSRV is a separate minimum (see [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml)). On Ubuntu hosts exposing an older distro `cargo` on `/usr/bin`, `source "$HOME/.cargo/env"` first, or use `scripts/with-rustup-cargo.sh build` / `scripts/with-rustup-cargo.sh test --all-targets --all-features`.
 
 Local toolchain, env-var, and path guidance: [`docs/CONFIGURATION.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md).
 
@@ -83,6 +84,8 @@ Keep docs changes clean — no stray whitespace or conflict markers:
 
 ```bash
 git diff --check
+node scripts/check-public-evidence-claims.mjs
+bash scripts/check-public-scrub.sh
 ```
 
 `bash scripts/check-public-scrub.sh` also runs on docs: it scans `docs/` and public text for forbidden legacy branding and private operator details. Keep public contributor docs to local and public workflows only — no private SSH details, maintainer workstation paths, or unpublished procedures.
@@ -90,7 +93,7 @@ git diff --check
 ## Naming rule
 
 > [!IMPORTANT]
-> The crate, binary, command, and env-var prefix are **`camelid` / `CAMELID_*`**. The legacy name **`backendinference` / `BACKENDINFERENCE_*` is forbidden** — `scripts/check-public-scrub.sh` rejects the branding pattern `backendinference|BackendInference|backend inference`. This is recorded as binding decision [D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md). Do not "restore" the old name in code, docs, or commits.
+> The crate, binary, command, and env-var prefix are **`camelid` / `CAMELID_*`**. Use the current name throughout code and public docs; `scripts/check-public-scrub.sh` rejects legacy branding. This is recorded as binding decision [D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md). Do not "restore" the old name in code, docs, or commits.
 
 ## Credit rule
 

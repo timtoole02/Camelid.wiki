@@ -8,6 +8,9 @@
 **Use it**
 - [[Model Catalog]]
 - [[Interfaces]]
+- [[Chat Features]]
+- [[Code in Chat]]
+- [[Remote Chat]]
 - [[API Reference]]
 - [[Configuration & Deployment]]
 
@@ -23,7 +26,7 @@
 ---
 
 **Support legend**
-🟢 Supported · 🟡 Acceptance target · ⚪ Evidence-only · ⚫ Fail-closed
+🟢 Supported · 🟠 Runnable with numerical variance · 🟡 Acceptance target · ⚪ Evidence-only · ⚫ Fail-closed
 
 ---
 

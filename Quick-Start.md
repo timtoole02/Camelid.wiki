@@ -3,6 +3,7 @@
 > Get Camelid running and talking, three ways: the desktop app (easiest), the command line, or a build from source. Copy-paste ready.
 
 **Contents**
+
 - [Path 1: Desktop app](#path-1-desktop-app)
 - [Path 2: Command line](#path-2-command-line)
 - [Path 3: Build from source](#path-3-build-from-source)
@@ -12,7 +13,7 @@
 - [When something fails closed](#when-something-fails-closed)
 
 > [!NOTE]
-> Model downloads run 0.6–8 GB for the common rows (and up to 37 GB for Command R). Budget disk and time accordingly — [[Model Catalog]] lists every size.
+> Model downloads vary from small embedding files to multi-gigabyte chat models. Budget disk, memory, and download time using [[Model Catalog]] and the app's model-fit information.
 
 ## Path 1: Desktop app
 
@@ -37,7 +38,7 @@ Downloads the release DMG, verifies its published SHA-256, installs `/Applicatio
 > [!NOTE]
 > The macOS bundle is ad-hoc signed and **not notarized**. The script path avoids Gatekeeper because command-line downloads carry no quarantine attribute. If you download the DMG in a browser instead, approve it under **System Settings → Privacy & Security**, or run `xattr -cr` on the installed app.
 
-Open the app, go to **Models**, pick a row, and it downloads and loads. That is the whole setup.
+Open the app, go to **Models**, pick a row, download a model that fits your host, then load it. Read the card's support or validation status before starting.
 
 ## Path 2: Command line
 
@@ -69,7 +70,7 @@ cd Camelid
 cargo build --release --locked --bin camelid
 ```
 
-Camelid uses the toolchain pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml) (Rust 1.87+). On Ubuntu hosts that expose an older distro `cargo`, `source "$HOME/.cargo/env"` first, or use `scripts/with-rustup-cargo.sh`.
+Camelid uses the toolchain pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml) (currently Rust 1.95.0). On Ubuntu hosts that expose an older distro `cargo`, `source "$HOME/.cargo/env"` first, or use `scripts/with-rustup-cargo.sh`.
 
 The binary lands at `./target/release/camelid`. See [[Installation & Platforms]] for CUDA/Metal build details and [`docs/CONTRIBUTOR_QUICKSTART.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONTRIBUTOR_QUICKSTART.md) for the development setup.
 
@@ -132,14 +133,14 @@ To run the full 50-token comparison against a reference `llama-server`, see [[Re
 
 ## When something fails closed
 
-Camelid rejects what it cannot vouch for, and says so in a typed error rather than generating anyway. Common cases:
+Camelid returns typed errors for blocked models or request shapes. Admitted runnable rows instead display their validation limits; an amber numerical-variance warning is not a verified-support claim. Common cases:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Model loads but generation refuses | The exact file/quant has no validated row | Check [[Compatibility & Evidence]]; use a catalog row from [[Model Catalog]] |
+| Model loads but generation refuses | The artifact or requested route is not admitted for generation | Check [[Compatibility & Evidence]] and the model's exact API/execution boundary |
 | `unsupported_*` JSON envelope | The route or request field is not implemented | See the fail-closed table in [[API Reference]] |
 | Unrecognized quantization | Format outside the supported set | See the quantization table in [[Model Catalog]] |
-| Non-loopback bind refused | `--addr` is not loopback and no key is set | Configure `--api-key-file`; see [[Configuration & Deployment]] |
+| Non-loopback bind refused | Authentication or transport requirements are missing | Configure a key plus TLS, or explicitly acknowledge the missing protection; see [[Remote Chat]] and [[Configuration & Deployment]] |
 
 `GET /api/capabilities` is the machine-readable answer to "what does this build actually support right now" — it mirrors the ledger row for row.
 

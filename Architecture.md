@@ -3,6 +3,7 @@
 > A map of Camelid's module boundaries, its execution lanes, and the request → inference path. Drawn from [`ARCHITECTURE.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/ARCHITECTURE.md), the recon notes under [`docs/recon/`](https://github.com/timtoole02/Camelid/tree/main/docs/recon), and the current `src/` tree. These are design notes — for support truth, use [[Compatibility & Evidence]].
 
 **Contents**
+
 - [One binary](#one-binary)
 - [Module map](#module-map)
 - [The inference flow](#the-inference-flow)
@@ -16,7 +17,7 @@
 
 Camelid ships as a single Rust binary. The GGUF loader, tokenizer, CPU kernels, Metal and CUDA paths, the OpenAI-compatible API, the agent loop, and the embedded web UI all live in this repository and compile into one executable. No Python, no Node.js at runtime, no separate server process.
 
-The design is **CPU/reference-first**: the CPU path is the correctness oracle, and every acceleration lane must prove itself token-identical against it before it is admitted for a row.
+The design is **CPU/reference-first**, with exact-row evidence against pinned references. Some explicitly experimental or runnable lanes disclose output variance; their runtime availability is not a parity or support claim.
 
 ## Module map
 
@@ -33,6 +34,8 @@ Selected modules from `src/`, grouped by responsibility.
 | **Runnable lane** | `runnable/` (`admit.rs`, `dequant.rs`, `smoke.rs`, `vision.rs`) | Admission control for rows and formats outside the certified set, plus the vision path. |
 | **API** | `api/` (`mod.rs`, `responses.rs`, `responses_store.rs`, `workspace.rs`, `metrics.rs`, `engine.rs`, `continuous_batch.rs`, `contract.rs`) | The HTTP surface, Responses/Conversations store, Workspace endpoints, Prometheus metrics, request batching, and the typed support contract. See [[API Reference]]. |
 | **Chat & agent** | `chat/` (`agent.rs`, `agent_session.rs`, `tui.rs`, `tools.rs`, `shell_sandbox.rs`, `mcp.rs`, `checkpoint.rs`, `workspace_cli.rs`) | The terminal UI, the approval-gated agent loop, its tool registry and sandbox, MCP integration, and the Workspace CLI client. |
+| **Coding and file review** | `chat/coding.rs`, `chat/coding_project.rs`, `api/coding.rs`, `api/changes.rs` | Durable coding sessions, helper activity, approvals, checks, and conflict-aware file Undo. |
+| **Speech and web research** | `speech.rs`, `api/speech.rs`, `api/web_research.rs` | Local English dictation and bounded public-web preflight. |
 | **Multi-host** | `distributed.rs`, `cluster.rs`, `gemma4_distributed.rs`, `fabric/` | Layer sharding across hosts, and the fabric request-placement proxy. |
 | **Ghost-MoE** | `ghost.rs`, `ghost_hot.rs`, `ghost_install.rs` | Paged routed-expert artifacts (`.cghost`) with a bounded persistent working set. |
 | **Evidence** | `receipt/`, `verify/`, `quality/`, `telemetry.rs` | Sealed parity receipts, verification commands, quality measurement, and the live telemetry stream. |
@@ -40,7 +43,7 @@ Selected modules from `src/`, grouped by responsibility.
 | **Entry point** | `main.rs` | The `camelid` CLI: `serve`, `chat`, `pull`, `agent`, `workspace`, `fabric`, `verify`, and the bench/eval subcommands. |
 
 > [!NOTE]
-> Naming: some module identifiers in older recon notes are written generically, but the **current crate, binary, and commands are all `camelid`** (`Cargo.toml`). The legacy `backendinference` name is forbidden by public-scrub CI ([D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md)).
+> Naming: some module identifiers in older recon notes are written generically, but the **current crate, binary, and commands are all `camelid`** (`Cargo.toml`). Current Camelid branding is required by public-scrub CI ([D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md)).
 
 ## The inference flow
 
@@ -48,7 +51,7 @@ The request path for a supported row:
 
 ```mermaid
 flowchart TD
-    A[HTTP request<br/>/v1/chat/completions] --> B{Model loaded &<br/>contract-supported?}
+    A[HTTP request<br/>/v1/chat/completions] --> B{Model loaded &<br/>request admitted?}
     B -- no --> X[Typed unsupported / not-ready error<br/>fail closed]
     B -- yes --> C[Render chat template<br/>per-row renderer]
     C --> D[Tokenize prompt<br/>GGUF-backed tokenizer]
@@ -63,7 +66,7 @@ flowchart TD
     F -. opt-in .-> R[Seal parity receipt<br/>greedy runs only]
 ```
 
-Generation endpoints return typed errors rather than fake output when the row is unsupported. Structured-output constraints compile *before* generation starts, so an unsupported schema fails closed instead of producing partially-constrained text.
+Generation endpoints return typed errors for blocked rows or unsupported request shapes. Explicitly admitted runnable rows preserve their disclosed validation limits. Structured-output constraints compile *before* generation starts, so an unsupported schema fails closed instead of producing partially-constrained text.
 
 ## Execution lanes
 
@@ -81,6 +84,8 @@ Head-to-head measurements against llama.cpp and MLX-LM — wins, ties, and losse
 > [!IMPORTANT]
 > Contexts beyond a card's VRAM-sized resident KV cap fall back to CPU per-token by design. And a GPU lane's parity evidence is specific to the GPU, driver, and CUDA/Metal version it was recorded on — see [[Compatibility & Evidence]].
 
+CUDA batching and two-main-model residency are now explicit opt-ins with a narrow physical validation envelope. Defaults remain one sequence and one main model. See [runtime controls and evidence limits](https://github.com/timtoole02/Camelid/blob/main/docs/CUDA_CONTINUOUS_BATCHING.md).
+
 ## KV-cache, RoPE & attention
 
 From `docs/recon/INFERENCE_RECON.md`, `ATTENTION_CHECKPOINTS.md`, and `TENSOR_RECON.md`:
@@ -94,7 +99,7 @@ From `docs/recon/INFERENCE_RECON.md`, `ATTENTION_CHECKPOINTS.md`, and `TENSOR_RE
 
 Two different mechanisms, often confused:
 
-**Layer sharding (two-Mac distributed).** For rows too large for one 16 GB host (Gemma 4 12B, 26B-A4B), `gemma4-master`/`gemma4-worker` split **one model** across two machines over TCP — a versioned handshake, per-packet checksums, and a shared-KV-split guard. Distributed greedy output is asserted token-identical to single-node (`tests/gemma4_distributed_parity.rs`). This buys memory headroom, **never** throughput. Setup: [`docs/gemma4-two-mac-cluster.md`](https://github.com/timtoole02/Camelid/blob/main/docs/gemma4-two-mac-cluster.md).
+**Layer sharding (two-Mac distributed).** For the documented distributed Gemma 4 artifacts, `gemma4-master`/`gemma4-worker` split **one model** across two machines over TCP — a versioned handshake, per-packet checksums, and a shared-KV-split guard. Distributed greedy output is asserted token-identical to single-node (`tests/gemma4_distributed_parity.rs`). This buys memory headroom, **never** throughput. Setup: [`docs/gemma4-two-mac-cluster.md`](https://github.com/timtoole02/Camelid/blob/main/docs/gemma4-two-mac-cluster.md).
 
 **Request placement (fabric).** `camelid fabric serve` puts one address in front of **several independent nodes**, each running its own complete model, and forwards whole requests to whichever node serves them. No model is split. See [[Interfaces]] and [[Configuration & Deployment]].
 
@@ -111,7 +116,7 @@ Working notes, not support ledgers — when a note and a public source differ, `
 - [INFERENCE_RECON.md](https://github.com/timtoole02/Camelid/blob/main/docs/recon/INFERENCE_RECON.md) · [TENSOR_RECON.md](https://github.com/timtoole02/Camelid/blob/main/docs/recon/TENSOR_RECON.md) · [TOKENIZER_RECON.md](https://github.com/timtoole02/Camelid/blob/main/docs/recon/TOKENIZER_RECON.md)
 - [SAMPLING_API_RECON.md](https://github.com/timtoole02/Camelid/blob/main/docs/recon/SAMPLING_API_RECON.md) · [ATTENTION_CHECKPOINTS.md](https://github.com/timtoole02/Camelid/blob/main/docs/recon/ATTENTION_CHECKPOINTS.md)
 - [STRUCTURED_OUTPUTS.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/STRUCTURED_OUTPUTS.md) · [EMBEDDINGS.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/EMBEDDINGS.md) · [SAFETENSORS_PLAN.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/SAFETENSORS_PLAN.md)
-- [DECISIONS.md](https://github.com/timtoole02/Camelid/blob/main/DECISIONS.md) — the live decision log (D1–D20)
+- [DECISIONS.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md) — the architecture decision log
 
 ---
 

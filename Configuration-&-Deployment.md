@@ -3,6 +3,7 @@
 > Serve flags and their environment aliases, GPU and KV-cache controls, authentication, TLS, CORS, resource limits, and the fabric proxy. Source of truth: [`docs/CONFIGURATION.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md).
 
 **Contents**
+
 - [Starting the server](#starting-the-server)
 - [Core serve flags](#core-serve-flags)
 - [Execution and acceleration](#execution-and-acceleration)
@@ -11,6 +12,7 @@
 - [CORS](#cors)
 - [Resource limits](#resource-limits)
 - [Fabric proxy](#fabric-proxy)
+- [CUDA batching and model residency](#cuda-batching-and-model-residency)
 - [Speculative decoding](#speculative-decoding)
 
 ## Starting the server
@@ -72,29 +74,23 @@ To confirm which lane a request actually used, read `execution_plan` from `/api/
 
 ## Serving beyond loopback
 
-Anonymous loopback serving is the default and remains the frictionless local experience. **A non-loopback address is refused** unless you either configure a key or explicitly acknowledge an externally protected deployment.
+A non-loopback listener needs both authentication and encrypted transport, unless each missing protection is explicitly acknowledged. A key alone does not enable a cleartext remote listener.
 
 ```bash
 camelid serve \
-  --addr 0.0.0.0:8181 \
+  --addr 0.0.0.0:8443 \
   --api-key-file ./camelid-api.key \
-  --cors-origin https://chat.example
+  --tls-cert ./server-cert-chain \
+  --tls-key ./server-private-key
 ```
 
-> [!WARNING]
-> Prefer `--api-key-file` over `--api-key`. A literal command-line key is visible to other local users through the process list.
+Prefer a key file to a literal command-line secret. Clients send `Authorization: Bearer <key>` or `X-API-Key: <key>`. Health and embedded UI assets remain public; protected APIs, including `/metrics`, require the key.
 
-Clients authenticate with either header:
+The browser UI stores an entered key in that browser and sends it only to the configured API origin. A fresh browser opens the Settings credential field; a wrong key remains there for correction.
 
-```bash
-curl -s http://host:8181/v1/models -H "Authorization: Bearer $KEY"
-curl -s http://host:8181/v1/models -H "X-API-Key: $KEY"
-```
+`--allow-cleartext-remote` acknowledges an unencrypted listener; `--allow-unauthenticated-remote` independently acknowledges a listener without a key. Neither adds protection. A reverse proxy terminating TLS still needs the cleartext acknowledgement if Camelid itself binds a non-loopback HTTP address.
 
-Health checks and embedded same-origin UI assets stay public. All API routes, including `/metrics`, require the key.
-
-> [!IMPORTANT]
-> **The bundled browser UI does not persist or inject the server API key.** For an authenticated remote deployment, use an API client or put an authenticating reverse proxy in front. `--allow-unauthenticated-remote` exists for deployments already protected by something else — it disables the guard, it does not add protection.
+For a phone or another private device, follow [[Remote Chat]]. Its `--lan-chat-only` mode exposes authenticated Chat and a restricted local-model selector, while refusing administrative, coding, Workspace, and other out-of-scope routes.
 
 ## TLS
 
@@ -125,22 +121,29 @@ Resolved once at startup.
 
 ## Fabric proxy
 
-`camelid fabric serve` fronts several independent nodes behind one address:
+Fabric places whole requests across independent inference nodes. It does not split one model across hosts. A loopback example with two already-running local nodes is:
 
 ```bash
 camelid fabric serve \
-  --node a=host-a --node b=host-b \
+  --node a=127.0.0.1:8181 --node b=127.0.0.1:8182 \
   --addr 127.0.0.1:8282
 ```
 
-Defaults to `127.0.0.1:8282` and, like `serve`, refuses a non-loopback address unless acknowledged with `--allow-unauthenticated-remote` (or `CAMELID_ALLOW_UNAUTHENTICATED_REMOTE`).
+The proxy supports SSE streaming and stateless chat, completions, embeddings, and reranking, plus model discovery. Stateful Responses/Conversations are refused because their stored objects belong to an individual node. `fabric run` remains a buffered command and refuses streaming.
 
-Two limits are worth knowing before deploying it:
+Client and node authentication are separate: `--api-key-file` protects clients of the proxy; `--bearer` or `CAMELID_API_KEY` authenticates the proxy to its nodes. `--client-keys` supports separately revocable client keys. Client-facing TLS uses `--tls-cert`/`--tls-key`; node-facing TLS uses `--node-tls-ca`.
 
-- **The proxy authenticates no client.** It has no key of its own. The acknowledgement flag is the only way to bind it to a routable address, and it belongs only behind something that does authenticate.
-- **`--bearer` (or `CAMELID_API_KEY`) is the token the proxy presents to its nodes** — same as `fabric status|route|run`. A node started with `--api-key` needs it: `/v1/health` is exempt from that node's auth, so without a token the node *observes as ready* and then answers every forwarded request with 401. That failure mode is silent until traffic flows, so set the bearer.
+Cleartext node connections are limited to loopback by default. A remote node needs CA-pinned TLS or an explicit `--allow-cleartext-node-transport` acknowledgement. That is separate from the proxy listener's `--allow-cleartext-remote` policy.
 
-Request bodies are bounded at the same 16 MiB default a node uses, and streaming requests are refused with 400 rather than half-supported.
+Use `--nodes-file` for a reloadable node list. Placement and foreign-backend limits, comparison, model aliases, failover, and transport examples are in the [Fabric configuration guide](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md#fabric-proxy-policy).
+
+## CUDA batching and model residency
+
+CUDA multi-sequence batching and two-main-model residency are implemented as explicit opt-ins. Defaults remain one CUDA sequence and one resident main model. CPU/Metal cooperative streaming slots are a separate control.
+
+The recorded Windows gate uses an RTX 4060 Laptop GPU (8 GiB), CUDA/NVRTC 12.9, exact Llama 3.2 1B Q8_0 and Llama 3.2 3B Q5_K_M artifacts, and context capped at 512. It does not establish arbitrary-model, other-GPU, or broader-context support.
+
+Follow the [CUDA batching guide](https://github.com/timtoole02/Camelid/blob/main/docs/CUDA_CONTINUOUS_BATCHING.md) for the complete environment-variable dependency set, runtime-memory and health observability, and rollback. Do not enable only part of its dependency chain.
 
 ## Speculative decoding
 

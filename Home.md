@@ -10,7 +10,7 @@
 
 Camelid's tokenizer, GGUF loader, CPU kernels, Metal path, and CUDA path are all implemented in this repository. Model inference runs on your hardware.
 
-What makes Camelid unusual is the second half of the sentence: it supports **exact model files at exact quantizations**, each validated token-for-token against a pinned llama.cpp reference. A file outside the validated set fails closed with a typed error instead of quietly running an unverified path.
+What makes Camelid unusual is the second half of the sentence: it supports **exact model files at exact quantizations**, each validated token-for-token against a pinned llama.cpp reference. Blocked files and request shapes return typed errors. Explicitly admitted runnable rows can be used with disclosed reference-output differences; they do not inherit verified support.
 
 ## Install
 
@@ -43,6 +43,7 @@ Full detail in **[[Quick Start]]** and **[[Installation & Platforms]]**.
 | **Browser chat** | `camelid serve --model <gguf>` | Everyday local chat at `127.0.0.1:8181` |
 | **Terminal UI** | `camelid chat` | Shell and SSH workflows |
 | **HTTP API** | `camelid serve` | OpenAI-compatible integration |
+| **Code in Chat** | Choose **Code** in the local web UI | Project edits, approved commands, checks, and Undo |
 | **Agent mode** | `camelid chat --agent --model <gguf>` | Approval-gated tools in a repository |
 | **Workspace** (preview) | **Workspace** in the web UI | Read-only analysis of a local folder |
 
@@ -60,7 +61,7 @@ Acceleration claims are row- and configuration-specific — a GPU lane is valida
 
 ## Models
 
-`camelid pull` ships a curated catalog of around thirty hash-pinned GGUFs spanning `llama`, `qwen3`, `qwen25`, `qwen35`, `gemma3`, `gemma4`, `phi3`, and `command-r` architectures, at quantizations from Q8_0 down through K-quants, i-quants, and PrismML ternary formats.
+`camelid pull` lists the curated catalog in your installed build. It includes supported exact rows, runnable rows with disclosed numerical variance, and experimental or validation-pending downloads.
 
 Good starting points:
 
@@ -68,6 +69,8 @@ Good starting points:
 |---|---|---|
 | Smallest end-to-end test (~1.2 GB) | TinyLlama 1.1B Chat Q8_0 | `tinyllama` |
 | **Recommended first model** | Llama 3.2 3B Instruct Q8_0 | `3b_instruct_q8` |
+| Compact Windows CPU or tested M4 Metal chat | LFM2.5 2.6B Q8_0 | `lfm2_5_2_6b` |
+| Local embeddings (CPU) | Nomic Embed Text v1.5 Q8_0 | `nomic` |
 | Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral` |
 | Reasoning and coding on a small budget | Qwen3 4B Q4_K_M | `qwen3_4b_q4` |
 | Compact PrismML GPU model | Bonsai 4B Q1_0 | `bonsai_4b_q1` |
@@ -76,7 +79,13 @@ Good starting points:
 The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
 
 > [!IMPORTANT]
-> **The catalog and the support ledger are different lists.** Everything in the catalog downloads and loads. A smaller set carries a *validated* exact-row support claim. [[Model Catalog]] marks which is which; [[Compatibility & Evidence]] is the contract.
+> **The catalog and the support ledger are different lists.** A catalog entry describes a download, not a guarantee that it fits, loads, or is supported on every host. Only the documented exact artifacts and execution paths carry a *validated* support claim. [[Model Catalog]] marks which is which; [[Compatibility & Evidence]] is the contract.
+
+## Everyday workflows
+
+- [[Chat Features]] — voice dictation, project context, conversation files, connected tools, and file review.
+- [[Code in Chat]] — coding sessions with exact edit and command approvals, helper activity, checks, and Undo.
+- [[Remote Chat]] — browser chat from a phone or another computer over a private LAN or Tailscale.
 
 ## Two reading paths
 
@@ -99,14 +108,14 @@ The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
 
 ## Source-of-truth docs
 
-This wiki **mirrors** the repo's docs; it never forks them. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links so it cannot drift. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
+This wiki summarizes the repository documentation. Last synchronized on **2026-09-17** against [main at `d1c6338`](https://github.com/timtoole02/Camelid/commit/d1c6338a98742fa42e4feff431c73900b4e5b23d). Installed releases may differ. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links and should be checked against the current row before relying on a claim. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
 
-- [README](https://github.com/timtoole02/Camelid/blob/main/README.md) · [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) (authoritative) · [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/STATUS.md) · [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)
+- [README](https://github.com/timtoole02/Camelid/blob/main/README.md) · [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) (authoritative) · [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md) · [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)
 - [DOCS.md](https://github.com/timtoole02/Camelid/blob/main/DOCS.md) (documentation index) · [CONFIGURATION.md](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md) · [ARCHITECTURE.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/ARCHITECTURE.md)
-- [RECEIPTS.md](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md) · [BENCHMARKS.md](https://github.com/timtoole02/Camelid/blob/main/docs/benchmarks/BENCHMARKS.md) · [SUPPORT_MATRIX_v0.1.md](https://github.com/timtoole02/Camelid/blob/main/SUPPORT_MATRIX_v0.1.md)
+- [RECEIPTS.md](https://github.com/timtoole02/Camelid/blob/main/docs/reference/RECEIPTS.md) · [BENCHMARKS.md](https://github.com/timtoole02/Camelid/blob/main/docs/benchmarks/BENCHMARKS.md) · [SUPPORT_MATRIX_v0.1.md](https://github.com/timtoole02/Camelid/blob/main/docs/reference/SUPPORT_MATRIX_v0.1.md)
 
 > [!IMPORTANT]
-> **Naming:** the crate, binary, and command are all `camelid` (env vars `CAMELID_*`). The legacy name `backendinference` is forbidden by the repo's public-scrub CI — see decision [D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md).
+> **Naming:** the crate, binary, and command are all `camelid` (env vars `CAMELID_*`). Use current Camelid branding throughout public documentation — see decision [D2](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md).
 
 > [!NOTE]
 > **Credit:** Camelid's tokenizer, reference compatibility layouts, and parity baselines are checked against [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (© 2023–2026 The ggml authors, MIT). Camelid keeps its own Rust-native codebase while crediting the `ggml` ecosystem.

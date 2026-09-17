@@ -3,6 +3,7 @@
 > Run the same harnesses Camelid uses to gate support — chat parity against a reference `llama-server`, the output-projection guardrail, the readiness and edge-prompt gates — plus the built-in `verify` commands. Scripts live in [`scripts/`](https://github.com/timtoole02/Camelid/tree/main/scripts).
 
 **Contents**
+
 - [Prerequisites](#prerequisites)
 - [1. Chat parity (TinyLlama)](#1-chat-parity-tinyllama)
 - [2. Built-in verification](#2-built-in-verification)
@@ -78,7 +79,7 @@ Then check it on any machine:
 camelid verify-receipt receipt.json --gguf models/tinyllama-1.1b-chat-v1.0.Q8_0.gguf
 ```
 
-The GGUF's SHA-256 must match the one the receipt names. Agent-family receipts need no GGUF. Sampled (non-greedy) runs are stamped `reproducible: false`. A verified receipt changes no support claim. Full contract: [`RECEIPTS.md`](https://github.com/timtoole02/Camelid/blob/main/RECEIPTS.md).
+The GGUF's SHA-256 must match the one the receipt names. Agent-family receipts need no GGUF. Sampled (non-greedy) runs are stamped `reproducible: false`. A verified receipt changes no support claim. Full contract: [`RECEIPTS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/reference/RECEIPTS.md).
 
 ## 4. Output-projection layout
 

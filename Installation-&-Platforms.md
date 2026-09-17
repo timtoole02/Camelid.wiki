@@ -3,6 +3,7 @@
 > Every way to install Camelid, what each platform gets, how acceleration is selected, and how to build it yourself.
 
 **Contents**
+
 - [Distribution matrix](#distribution-matrix)
 - [Desktop app](#desktop-app)
 - [Engine archives](#engine-archives)
@@ -19,7 +20,7 @@
 | **macOS Apple Silicon** | Desktop DMG, engine archive | Metal and CPU | macOS 12+; the DMG is ad-hoc signed, not notarized |
 | **Linux x86_64** | Engine archive | CUDA compiled into the default build; CPU fallback | No desktop bundle |
 
-The desktop app is an add-on that wraps the same engine binary as a sidecar — it changes no engine behavior. See [`camelid-desktop/README.md`](https://github.com/timtoole02/Camelid/blob/main/camelid-desktop/README.md) and decision D11 in [`DECISIONS.md`](https://github.com/timtoole02/Camelid/blob/main/DECISIONS.md).
+The desktop app is an add-on that wraps the same engine binary as a sidecar — it changes no engine behavior. See [`camelid-desktop/README.md`](https://github.com/timtoole02/Camelid/blob/main/camelid-desktop/README.md) and decision D11 in [`DECISIONS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/DECISIONS.md).
 
 ## Desktop app
 
@@ -99,7 +100,7 @@ cd Camelid
 cargo build --release --locked --bin camelid
 ```
 
-**Prerequisites:** the toolchain pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml) (Rust/Cargo 1.87+) and Node.js with npm for the frontend. On Ubuntu hosts that expose an older distro `cargo` on `/usr/bin`, either `source "$HOME/.cargo/env"` first or run `scripts/with-rustup-cargo.sh build`.
+**Prerequisites:** the toolchain pinned in [`rust-toolchain.toml`](https://github.com/timtoole02/Camelid/blob/main/rust-toolchain.toml) (currently Rust 1.95.0) and Node.js with npm for the frontend. On Ubuntu hosts that expose an older distro `cargo` on `/usr/bin`, either `source "$HOME/.cargo/env"` first or run `scripts/with-rustup-cargo.sh build`.
 
 CUDA is compiled into the default build on Windows and x86_64 Linux. Other targets opt in:
 
