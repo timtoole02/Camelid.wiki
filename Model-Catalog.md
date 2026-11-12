@@ -1,6 +1,6 @@
 # Model Catalog
 
-Camelid deliberately supports exact model-and-quantization combinations rather than entire model families. Each supported file is validated token-for-token against a pinned llama.cpp reference. Download availability and runtime admission are separate from verified support. Explicitly admitted runnable rows may generate with disclosed reference-output variance; blocked rows and unsupported request shapes fail closed.
+Camelid deliberately supports exact model-and-quantization combinations rather than entire model families. Each supported file is validated against a pinned reference, usually llama.cpp; a few rows record a different comparator or qualification method (TinyLlama's tokenizer is now checked against its own SentencePiece model, and Bonsai 2 against Prism's reference build), so read each row's evidence. Download availability and runtime admission are separate from verified support. Explicitly admitted runnable rows may generate with disclosed reference-output variance; blocked rows and unsupported request shapes fail closed.
 
 ## Model suggestions
 
@@ -12,17 +12,18 @@ Support is specific to the exact file and execution path. Downloadable models ma
 | **Recommended first model** | Llama 3.2 3B Instruct Q8_0 | `3b_instruct_q8` |
 | Compact Windows CPU or tested M4 Metal chat (~2.9 GB) | LFM2.5 2.6B Q8_0 | `lfm2_5_2_6b` |
 | Local embeddings and semantic retrieval | Nomic Embed Text v1.5 Q8_0 | `nomic` |
-| Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral` |
+| Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral_7b_instruct_v0_3` |
 | 12B reasoning on a tested 16 GB M4 Mac (**validation pending**) | Gemma 4 12B-It QAT Q4_0 | `gemma4_12b_it_qat_q4_0` |
 | Reasoning and coding on a small budget | Qwen3 4B Q4_K_M | `qwen3_4b_q4` |
 | Compact PrismML GPU model | Bonsai 4B Q1_0 | `bonsai_4b_q1` |
 | PrismML browser/API vision | Bonsai 27B Q1_0 | `bonsai_27b_q1` |
+| Compact Windows CPU/CUDA text and image chat | Bonsai 2 2B PTQ1_0 (+ Q8_0 projector, ~0.8 GB total) | `ternary_bonsai_2_2b_ptq1_0` |
 
 ### Documented catalog
 
 For the complete catalog in your installed build, run `camelid pull` with no argument. The table below follows the repository model guide; newer runnable rows may also appear in the live catalog.
 
-Run `camelid pull <id>` to download a model into `./models`. Pull IDs resolve by unique substring; if a fragment matches several rows, Camelid lists the matches instead of guessing.
+Run `camelid pull <id>` to download a model into `./models`. Pull IDs resolve by unique substring of the catalog id or display name, ignoring case and `-`/`_`/`.`/space separators. A fully typed id always wins; if a shorter fragment matches several rows (for example `mistral`, `qwen3_8b`, or `gemma4_12b`), Camelid lists the matches instead of guessing.
 
 | Model | Quant | Arch | Size | Pull ID | GGUF file |
 |---|---|---|---:|---|---|
@@ -30,34 +31,34 @@ Run `camelid pull <id>` to download a model into `./models`. Pull IDs resolve by
 | **Microsoft BitNet Embedding 0.6B** *(experimental)* | `I2_S` | `qwen3` | 0.4 GB | `bitnet_embedding_0_6b_i2_s` | `bitnet-embeddings-0.6b-bf16-i2_s.gguf` |
 | **Microsoft BitNet Embedding 270M** *(experimental)* | `I2_S` | `gemma3` | 0.4 GB | `bitnet_embedding_270m_i2_s` | `bitnet-embeddings-270m-bf16-i2_s.gguf` |
 | **Nomic Embed Text v1.5** | `Q8_0` | `nomic-bert` | 0.15 GB | `nomic` | `nomic-embed-text-v1.5.Q8_0.gguf` |
-| **TinyLlama 1.1B Chat** | `Q8_0` | `llama` | 1.2 GB | `tinyllama` | `tinyllama-1.1b-chat-v1.0.Q8_0.gguf` |
+| **TinyLlama 1.1B Chat** *(full-gate refresh pending)* | `Q8_0` | `llama` | 1.2 GB | `tinyllama` | `tinyllama-1.1b-chat-v1.0.Q8_0.gguf` |
 | **Llama 3.2 1B Instruct** | `Q8_0` | `llama` | 1.3 GB | `1b_instruct_q8` | `Llama-3.2-1B-Instruct-Q8_0.gguf` |
 | **Llama 3.2 1B Instruct** | `IQ4_XS` | `llama` | 0.7 GB | `iq4_xs` | `Llama-3.2-1B-Instruct-IQ4_XS.gguf` |
 | **Llama 3.2 3B Instruct** | `Q8_0` | `llama` | 3.4 GB | `3b_instruct_q8` | `Llama-3.2-3B-Instruct-Q8_0.gguf` |
 | **Llama 3.2 3B Instruct** | `Q4_K_M` | `llama` | 2.0 GB | `3b_instruct_q4` | `Llama-3.2-3B-Instruct-Q4_K_M.gguf` |
 | **Llama 3.2 3B Instruct** | `Q5_K_M` | `llama` | 2.3 GB | `3b_instruct_q5` | `Llama-3.2-3B-Instruct-Q5_K_M.gguf` |
 | **Llama 3 8B Instruct** | `Q8_0` | `llama` | 8.5 GB | `llama3_8b` | `Meta-Llama-3-8B-Instruct.Q8_0.gguf` |
-| **Llama 3.1 8B Instruct** | `Q8_0` | `llama` | 8.5 GB | `llama31_8b` | `Meta-Llama-3.1-8B-Instruct-Q8_0.gguf` |
+| **Llama 3.1 8B Instruct** *(runnable with numerical variance)* | `Q8_0` | `llama` | 8.5 GB | `llama31_8b_instruct_q8_0` | `Meta-Llama-3.1-8B-Instruct-Q8_0.gguf` |
 | **Gemma 3 1B-It** | `Q8_0` | `gemma3` | 1.1 GB | `gemma_3_1b` | `gemma-3-1b-it-Q8_0.gguf` |
 | **Gemma 4 E2B-It** | `Q8_0` | `gemma4` | 5.0 GB | `gemma4_e2b` | `gemma-4-E2B-it-Q8_0.gguf` |
 | **Gemma 4 E4B-It** | `Q8_0` | `gemma4` | 8.2 GB | `gemma4_e4b` | `gemma-4-E4B-it-Q8_0.gguf` |
 | **Gemma 4 12B-It QAT** — fast single-Mac Metal lane *(active validation)* | `Q4_0` | `gemma4` | 7.0 GB | `gemma4_12b_it_qat_q4_0` | `gemma-4-12b-it-qat-q4_0.gguf` |
-| **Gemma 4 12B-It** — legacy two-Mac distributed lane | `Q8_0` | `gemma4` | 12.7 GB | `gemma4_12b` | `gemma-4-12b-it-Q8_0.gguf` |
+| **Gemma 4 12B-It** — legacy two-Mac distributed lane | `Q8_0` | `gemma4` | 12.7 GB | `gemma4_12b_it_q8_0` | `gemma-4-12b-it-Q8_0.gguf` |
 | **Gemma 4 26B-A4B-It QAT** — single-Mac Ghost-MoE/MTP | `Q4_0` | `gemma4` | 14.4 GB | `gemma4_26b` | `gemma-4-26B_q4_0-it.gguf` |
 | **Qwen3 0.6B** | `Q8_0` | `qwen3` | 0.6 GB | `qwen3_0_6b` | `Qwen3-0.6B-Q8_0.gguf` |
 | **Qwen3 1.7B** | `Q8_0` | `qwen3` | 1.8 GB | `qwen3_1_7b` | `Qwen3-1.7B-Q8_0.gguf` |
 | **Qwen3 4B** | `Q8_0` | `qwen3` | 4.3 GB | `qwen3_4b_q8` | `Qwen3-4B-Q8_0.gguf` |
 | **Qwen3 4B** | `Q4_K_M` | `qwen3` | 2.5 GB | `qwen3_4b_q4` | `Qwen3-4B-Q4_K_M.gguf` |
-| **Qwen3 8B** | `Q8_0` | `qwen3` | 8.7 GB | `qwen3_8b` | `Qwen3-8B-Q8_0.gguf` |
+| **Qwen3 8B** | `Q8_0` | `qwen3` | 8.7 GB | `qwen3_8b_instruct` | `Qwen3-8B-Q8_0.gguf` |
 | **Qwen3 14B** *(active validation; not supported)* | `Q4_K_M` | `qwen3` | 9.0 GB | `qwen3_14b` | `Qwen3-14B-Q4_K_M.gguf` |
-| **Mistral 7B Instruct v0.3** | `Q8_0` | `llama` | 7.7 GB | `mistral` | `Mistral-7B-Instruct-v0.3-Q8_0.gguf` |
+| **Mistral 7B Instruct v0.3** | `Q8_0` | `llama` | 7.7 GB | `mistral_7b_instruct_v0_3` | `Mistral-7B-Instruct-v0.3-Q8_0.gguf` |
 | **Mistral Nemo Instruct 2407** *(validation hold; not supported)* | `Q4_K_M` | `llama` | 7.5 GB | `mistral_nemo` | `Mistral-Nemo-Instruct-2407.Q4_K_M.gguf` |
 | **LFM2.5 2.6B** *(supported exact-row smoke)* | `Q8_0` | `lfm2` | 2.9 GB | `lfm2_5_2_6b` | `LFM2.5-2.6B-Q8_0.gguf` |
 | **Phi-3-mini-4k-instruct** *(supported exact-row smoke on Windows x86_64)* | `Q8_0` | `phi3` | 4.1 GB | `phi3` | `Phi-3-mini-4k-instruct-Q8_0.gguf` |
-| **DeepSeek R1 Distill Qwen 7B** | `Q8_0` | `qwen25` | 8.1 GB | `distill_qwen` | `DeepSeek-R1-Distill-Qwen-7B-Q8_0.gguf` |
+| **DeepSeek R1 Distill Qwen 7B** | `Q8_0` | `qwen25` | 8.1 GB | `distill_qwen_7b` | `DeepSeek-R1-Distill-Qwen-7B-Q8_0.gguf` |
 | **DeepSeek R1 Distill Llama 8B** | `Q8_0` | `llama` | 8.5 GB | `distill_llama` | `DeepSeek-R1-Distill-Llama-8B-Q8_0.gguf` |
 | **DeepSeek R1 0528 Qwen3 8B** *(validation hold; not supported)* | `Q4_K_M` | `qwen3` | 5.0 GB | `deepseek_r1_0528` | `DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf` |
-| **Qwen2.5 Coder 7B** | `Q8_0` | `qwen25` | 8.1 GB | `qwen25_coder` | `qwen2.5-coder-7b-instruct-q8_0.gguf` |
+| **Qwen2.5 Coder 7B** | `Q8_0` | `qwen25` | 8.1 GB | `qwen25_coder_7b` | `qwen2.5-coder-7b-instruct-q8_0.gguf` |
 | **Ornith 1.0 9B** — hybrid DeltaNet, `tool_capable` | `Q8_0` | `qwen35` | 9.5 GB | `ornith` | `ornith-1.0-9b-Q8_0.gguf` |
 | **Bonsai 4B** | `Q1_0` | `qwen3` | 0.6 GB | `bonsai_4b_q1` | `Bonsai-4B-Q1_0.gguf` |
 | **Ternary Bonsai 4B** | `Q2_0` | `qwen3` | 1.1 GB | `bonsai_4b_q2` | `Ternary-Bonsai-4B-Q2_0.gguf` |
@@ -66,8 +67,12 @@ Run `camelid pull <id>` to download a model into `./models`. Pull IDs resolve by
 | **Ternary Bonsai 8B** | `Q2_0` | `qwen3` | 2.2 GB | `bonsai_8b_q2` | `Ternary-Bonsai-8B-Q2_0.gguf` |
 | **Bonsai 27B** | `Q1_0` | `qwen35` | 3.8 GB | `bonsai_27b_q1` | `Bonsai-27B-Q1_0.gguf` |
 | **Ternary Bonsai 27B** | `Q2_0` | `qwen35` | 7.2 GB | `bonsai_27b_q2` | `Ternary-Bonsai-27B-Q2_0.gguf` |
+| **Bonsai 2 2B** *(Windows x86_64 CPU/CUDA)* | `PTQ1_0` | `qwen35` | 0.43 GB + 0.36 GB projector | `ternary_bonsai_2_2b_ptq1_0` | `Ternary-Bonsai-2-2B-PTQ1_0.gguf` |
+| **Bonsai 2 4B** *(Windows x86_64 CPU/CUDA)* | `PTQ1_0` | `qwen35` | 0.95 GB + 0.37 GB projector | `ternary_bonsai_2_4b_ptq1_0` | `Ternary-Bonsai-2-4B-PTQ1_0.gguf` |
+| **Bonsai 2 9B** *(Windows x86_64 CPU/CUDA)* | `PTQ1_0` | `qwen35` | 2.0 GB + 0.62 GB projector | `ternary_bonsai_2_9b_ptq1_0` | `Ternary-Bonsai-2-9B-PTQ1_0.gguf` |
+| **Bonsai 2 27B** *(Windows x86_64 CPU/CUDA)* | `PTQ1_0` | `qwen35` | 5.9 GB + 0.63 GB projector | `ternary_bonsai_2_27b_ptq1_0` | `Ternary-Bonsai-2-27B-PTQ1_0.gguf` |
 
-The 7.0 GB Gemma 4 12B QAT Q4_0 row is the recommended 12B download. It runs on a single tested 16 GB M4 Mac through Camelid's accelerated Metal path; its exact-row support promotion is still in progress, so the Models page labels it as validation pending. The older 12.7 GB Q8_0 artifact remains available for the validated two-host distributed lane. Nine hash-pinned Phase 2 rows are **Runnable with disclosed reference-output variance**: LFM2.5 1.2B Thinking Q8_0, Gemma 3 4B-It Q8_0, Llama 3.1 8B Instruct Q8_0, Qwen 2.5 0.5B/1.5B Instruct Q8_0, Qwen 3.5 4B/9B Q8_0, DeepSeek R1 Distill Qwen 1.5B Q8_0, and Aya Expanse 8B Q4_K_M. They use the normal download-and-start path and may be used for local chat; one or more strict greedy token-ID probes differ from pinned llama.cpp, so the UI keeps an amber warning and withholds Verified/Supported, tools, and broader-context claims.
+The 7.0 GB Gemma 4 12B QAT Q4_0 row is the recommended 12B download. It runs on a single tested 16 GB M4 Mac through Camelid's accelerated Metal path; its exact-row support promotion is still in progress, so the Models page labels it as validation pending. The older 12.7 GB Q8_0 artifact remains available for the validated two-host distributed lane. The live catalog also carries hash-pinned Phase 2 rows that are not in the table above. Gemma 2 9B-It Q8_0 (`gemma2_9b`, `gemma-2-9b-it-q8_0.gguf`, 9.8 GB) is **verified runnable**: tokenizer/template identity, real-weight load, six short greedy oracle probes, and guarded API/WebUI checks pass, while bounded 512-context, broader performance, and portability remain before Supported. Nine hash-pinned Phase 2 rows are **Runnable with disclosed reference-output variance**: LFM2.5 1.2B Thinking Q8_0, Gemma 3 4B-It Q8_0, Llama 3.1 8B Instruct Q8_0, Qwen 2.5 0.5B/1.5B Instruct Q8_0, Qwen 3.5 4B/9B Q8_0, DeepSeek R1 Distill Qwen 1.5B Q8_0, and Aya Expanse 8B Q4_K_M. They use the normal download-and-start path and may be used for local chat; one or more strict greedy token-ID probes differ from pinned llama.cpp, so the UI keeps an amber warning and withholds Verified/Supported, tools, and broader-context claims.
 
 Mistral Nemo Instruct 2407 Q4_K_M, Qwen3 14B Q4_K_M, and DeepSeek R1 0528 Qwen3 8B Q4_K_M are downloadable catalog rows, not supported rows. The pinned bring-up evidence records Mistral Nemo cross-backend divergence and a blocked external comparator, Qwen3 14B without an external oracle or chat/API proof, and DeepSeek cross-backend divergence plus a missing native R1 marker/tool renderer. None inherits support from its architecture or a smaller sibling.
 
@@ -107,11 +112,24 @@ The Phi-3 promotion is limited to `Phi-3-mini-4k-instruct-Q8_0.gguf` (4,061,221,
 
 ### Multimodal image chat
 
-Seven hash-pinned PrismML Bonsai GGUFs are supported on Apple Silicon Metal and Windows x86_64 CUDA: 4B Q1/Q2/PQ2, 8B Q1/Q2, and 27B Q1/Q2. Both 27B rows support multimodal PNG/JPEG input in browser chat and OpenAI-compatible Chat Completions when paired with the Qwen3-VL projector.
+Seven hash-pinned PrismML Bonsai GGUFs from the original Bonsai generation are supported on Apple Silicon Metal and Windows x86_64 CUDA: 4B Q1/Q2/PQ2, 8B Q1/Q2, and 27B Q1/Q2. Both 27B rows support multimodal PNG/JPEG input in browser chat and OpenAI-compatible Chat Completions when paired with the Qwen3-VL projector.
 
-The **Arch** column reports what each GGUF declares in `general.architecture`, so it is not uniform across this family: the 4B and 8B files declare `qwen3` and only the 27B files declare `qwen35`. The two labels bind different engines, so the split is real rather than a typo.
+The **Arch** column reports what each GGUF declares in `general.architecture`, so it is not uniform across the original Bonsai family: the 4B and 8B files declare `qwen3` and only the 27B files declare `qwen35`. All four Bonsai 2 packs declare `qwen35`. The two labels bind different engines, so the split is real rather than a typo.
 
 The desktop **Models** page downloads the projector automatically with either 27B model. For a CLI installation, place `Ternary-Bonsai-27B-mmproj-Q8_0.gguf` beside the model GGUF or set `CAMELID_MMPROJ`, then run `camelid serve` normally. See [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) for the exact artifacts and validated scope.
+
+#### Bonsai 2
+
+**Bonsai 2** is a separate, newer PrismML generation with its own artifacts and evidence; it neither inherits nor extends the original Bonsai rows' Apple Silicon support. The four official 2B/4B/9B/27B `PTQ1_0` packs are qualified on **Windows x86_64 CPU and CUDA only**. The desktop Get models flow downloads each pack's own Q8_0 vision projector alongside it; `camelid pull` fetches the language GGUF only. An original Bonsai 27B projector does not substitute, and a missing or mismatched projector leaves image attachment unavailable while text still works. With the matching projector loaded, chat accepts one local PNG/JPEG per request.
+
+| Model | Language file | Q8_0 projector | Total download |
+|---|---:|---:|---:|
+| Bonsai 2 2B PTQ1_0 | 429,183,456 B | 364,664,352 B | 793,847,808 B |
+| Bonsai 2 4B PTQ1_0 | 949,549,920 B | 366,894,624 B | 1,316,444,544 B |
+| Bonsai 2 9B PTQ1_0 | 1,997,486,976 B | 624,229,664 B | 2,621,716,640 B |
+| Bonsai 2 27B PTQ1_0 | 5,946,648,928 B | 629,246,976 B | 6,575,895,904 B |
+
+These are file sizes, not runtime RAM requirements. Qualification covers text, single-image chat, request sampling, tool-call round trips, and 1,044-token context recall; the advertised 262K model-native context is not a Camelid claim. Apple Silicon and larger context windows remain separate qualification targets. Setup, the opt-in 2B draft route, and benchmarks are in [docs/BONSAI2.md](https://github.com/timtoole02/Camelid/blob/main/docs/BONSAI2.md).
 
 ### Embeddings and reranking
 

@@ -9,7 +9,7 @@
 - [Path 3: Build from source](#path-3-build-from-source)
 - [Your first API call](#your-first-api-call)
 - [Terminal chat](#terminal-chat)
-- [Verifying a supported row](#verifying-a-supported-row)
+- [Smoke-testing an install](#smoke-testing-an-install)
 - [When something fails closed](#when-something-fails-closed)
 
 > [!NOTE]
@@ -33,7 +33,7 @@ Installs the signed app per user and bundles the CUDA runtime. A compatible NVID
 curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-macos.sh | bash
 ```
 
-Downloads the release DMG, verifies its published SHA-256, installs `/Applications/Camelid Desktop.app`, and launches it. Run the same command again to update — models and settings survive. Pin a version with `... | bash -s -- v0.4.5`.
+Downloads the release DMG, verifies its published SHA-256, installs `/Applications/Camelid Desktop.app`, and launches it. Run the same command again to update — models and settings survive. Pin a version with `... | bash -s -- v0.8.1`.
 
 > [!NOTE]
 > The macOS bundle is ad-hoc signed and **not notarized**. The script path avoids Gatekeeper because command-line downloads carry no quarantine attribute. If you download the DMG in a browser instead, approve it under **System Settings → Privacy & Security**, or run `xattr -cr` on the installed app.
@@ -105,9 +105,12 @@ camelid chat
 
 `chat` attaches to a running `camelid serve` — or spawns one — opens a supported-model picker, and streams responses in a full-screen TUI. Switch models in-session with `/models`, or use `--plain` for an inline REPL. See [[Interfaces]].
 
-## Verifying a supported row
+## Smoke-testing an install
 
-TinyLlama 1.1B Chat Q8_0 is the project's canonical gate row: small (~1.2 GB), CPU-friendly, and with a known deterministic greedy output that makes it the fastest way to prove an install end to end.
+TinyLlama 1.1B Chat Q8_0 is the project's long-standing baseline row: small (~1.2 GB), CPU-friendly, and with a known deterministic greedy output that makes it a quick way to prove an install end to end.
+
+> [!NOTE]
+> TinyLlama keeps its runtime admission, but **full current-gate support is on hold** pending a tokenizer-reference refresh (it now tokenizes with the model's own SentencePiece merges). The token IDs below are the historical baseline reference; treat this as an install smoke test, not a support certificate. See [`STATUS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md#tinyllama-11b-chat-q8_0).
 
 ```bash
 camelid pull tinyllama
@@ -127,7 +130,7 @@ curl -s http://127.0.0.1:8181/v1/chat/completions \
   }'
 ```
 
-The five-token deterministic continuation is `[29907, 13946, 368, 29991, 2266]` → `"Certainly! Here"`. This reference is recorded in [`QA_SMALL_MODEL_PARITY_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/docs/release/QA_SMALL_MODEL_PARITY_MATRIX.md).
+The five-token deterministic continuation is `[29907, 13946, 368, 29991, 2266]` → `"Certainly! Here"`. This historical reference is recorded in [`QA_SMALL_MODEL_PARITY_MATRIX.md`](https://github.com/timtoole02/Camelid/blob/main/docs/release/QA_SMALL_MODEL_PARITY_MATRIX.md).
 
 To run the full 50-token comparison against a reference `llama-server`, see [[Reproducing Parity Audits]].
 

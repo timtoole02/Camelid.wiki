@@ -46,7 +46,7 @@ Read each row literally: the claim is bounded to its checked envelope and nothin
 
 | Posture | Exact row | Claim | Checked context |
 |---|---|---|---|
-| 🟢 | **TinyLlama 1.1B Chat Q8_0** | Verified support — parity, API/WebUI, template shapes, bounded context, RSS/perf. The canonical full gate. | 512 |
+| 🟢 | **TinyLlama 1.1B Chat Q8_0** | Runtime admission label retained; **full current-gate support on hold** pending a tokenizer-reference refresh (see below). Earlier llama.cpp parity, context, API/WebUI, and RSS/perf receipts are historical. | 512 (historical) |
 | 🟢 | Llama 3.2 1B Instruct Q8_0 | Verified support (bounded) — compact/broader parity, metadata-Jinja row template, unique-chat RSS/perf. | 512 / 1024 / 2048 / 4096 / 8192 |
 | 🟢 | Llama 3.2 1B Instruct IQ4_XS | Exact-row smoke, GPU-resident/CPU raw-completion parity **only**. First i-quant row. | — |
 | 🟢 | Llama 3.2 1B Instruct Q4_K_M | GPU-resident parity-certified exact-row smoke (raw greedy decode). | — |
@@ -55,6 +55,8 @@ Read each row literally: the claim is bounded to its checked envelope and nothin
 | 🟢 | Llama 3.2 3B Instruct Q5_K_M | GPU-resident parity-certified exact-row smoke (mixed Q5_K + Q6_K). | — |
 | 🟢 | Llama 3 8B Instruct Q8_0 | Verified support (bounded) — compact + broader parity, API/WebUI, bounded memory, template shapes. | 512 / 1024 / 2048 |
 | 🟢 | Mistral 7B Instruct v0.3 Q8_0 | Supported exact-row smoke — tokenizer/template, 50-token parity, GPU-vs-CPU greedy parity. | 512 / 1024 / 2048 + checked 4096 / 8192 |
+
+**TinyLlama tokenizer change (2026-10-03).** The exact TinyLlama GGUF has flat token scores, so Camelid now merges by its recorded merge ranks and checks prompt tokens against the model's own SentencePiece `tokenizer.model` rather than the pinned llama.cpp tokenizer. Prompt token IDs can therefore differ from llama.cpp by design. The full gate — tokenizer/template, generation parity, 512-context, API/WebUI/SSE, CPU/GPU determinism, and RSS/perf — must be re-run against that reference before full support is asserted again. See the [refresh checklist](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md#tinyllama-11b-chat-q8_0) and the [corrected-tokenizer evidence](https://github.com/timtoole02/Camelid/blob/main/qa/evidence-bundles/spm-flat-scores-20261002/README.md).
 
 ### Qwen family
 
@@ -81,15 +83,27 @@ Read each row literally: the claim is bounded to its checked envelope and nothin
 | ⚪ | Gemma 4 26B-A4B-It QAT Q4_0 | Distributed active-validation evidence; also available on one tested 16 GB M4 through opt-in Ghost-MoE, experimental with no parity guarantee. |
 | ⚪ | Gemma 4 12B-It QAT Q4_0 | Single tested 16 GB M4 Metal lane; validation pending. Distinct from the Q8_0 distributed artifact. |
 
-### PrismML Bonsai
+### PrismML Bonsai (original generation)
 
-All seven rows are supported exact-row chat smoke on **macOS Apple Silicon Metal and Windows x86_64 CUDA**.
+All seven rows are supported exact-row chat smoke on **macOS Apple Silicon Metal and Windows x86_64 CUDA**. These are separate artifacts from Bonsai 2 below; neither generation's evidence transfers to the other.
 
 | Posture | Exact row | Notes |
 |---|---|---|
 | 🟢 | Bonsai 4B Q1_0 · Ternary Bonsai 4B Q2_0 · Ternary Bonsai 4B PQ2_0 | `qwen3` dense graph |
 | 🟢 | Bonsai 8B Q1_0 · Ternary Bonsai 8B Q2_0 | `qwen3` dense graph |
 | 🟢 | Bonsai 27B Q1_0 · Ternary Bonsai 27B Q2_0 | `qwen35` hybrid graph; text **and single-image** Chat Completions/WebUI smoke with the hash-pinned Q8_0 projector |
+
+### PrismML Bonsai 2
+
+All four official publisher packs are supported on **Windows x86_64 CPU and CUDA only** (qualified 2026-10-16), each paired with its own hash-pinned Q8_0 vision projector.
+
+| Posture | Exact row | Notes |
+|---|---|---|
+| 🟢 | Bonsai 2 2B · 4B · 9B · 27B PTQ1_0 | `qwen35` packed ternary graph. Text, one PNG/JPEG image per request, request sampling, function-tool round trips, and 1,044-token context recall pass through the production API/GUI on the native server harness. Opt-in 2B draft decoding matched ordinary greedy and seeded outputs in the recorded 32-token checks. |
+| ⚪ | Same rows on Apple Silicon (Metal or CPU) | Not qualified. A Windows result does not certify the Metal backend. |
+| ⚪ | Context beyond the checked 1,044-token recall | Not qualified. The advertised 262K model-native context is not a Camelid claim. |
+
+The CUDA evidence was recorded on one RTX 3060 Laptop GPU (6 GiB) with 16 GB host RAM; 27B streams selected packed weights from host memory on that card. Installed-app (Tauri) execution is a separate check. The current receipt is the [Q8 CUDA manifest](https://github.com/timtoole02/Camelid/blob/main/qa/bonsai2/cuda-q8/manifest.json); [`qa/bonsai2/cuda/`](https://github.com/timtoole02/Camelid/tree/main/qa/bonsai2/cuda) and the [CPU manifest](https://github.com/timtoole02/Camelid/blob/main/qa/bonsai2/manifest.json) are historical. Details: [docs/BONSAI2.md](https://github.com/timtoole02/Camelid/blob/main/docs/BONSAI2.md).
 
 ### Other
 
@@ -133,7 +147,7 @@ A "row" is **one exact GGUF at one quantization**, identified down to family, si
 
 An engine archive or successful CI build proves packaging or compilation, not every model on that platform. Match a claim to its recorded host, exact artifact hash, execution plan, prompt/output envelope, and comparator revision.
 
-The LFM2.5 receipt is specific to Windows x86_64 runnable CPU and one Apple M4 / macOS 26.5 resident-Metal host. The Phi-3 receipt is Windows CPU-reference only. The CUDA batching/residency gate is separate: an RTX 4060 Laptop GPU (8 GiB), CUDA/NVRTC 12.9, two named Llama artifacts, and context capped at 512. Earlier CUDA row evidence may name a different GPU and cannot be carried across devices automatically.
+The LFM2.5 receipt is specific to Windows x86_64 runnable CPU and one Apple M4 / macOS 26.5 resident-Metal host. The Phi-3 receipt is Windows CPU-reference only. The CUDA batching/residency gate is separate: an RTX 4060 Laptop GPU (8 GiB), CUDA/NVRTC 12.9, two named Llama artifacts, and context capped at 512. Bonsai 2 CUDA evidence names an RTX 3060 Laptop GPU (6 GiB) with CUDA 12.9. Earlier CUDA row evidence may name a different GPU and cannot be carried across devices automatically.
 
 Comparators also vary: Windows receipts often pin llama.cpp `acd79d603` (b9632), while earlier Gemma/Qwen bundles use `5d56eff`. A result against another build is a fresh comparison, not a reproduction of the original bundle. Follow the exact manifest for each claim.
 
@@ -155,6 +169,8 @@ Recent exact-row anchors:
 
 - [LFM2.5 Windows CPU promotion](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles/lfm2-2.6b-q8-phase1-promotion-20260810) and [tested M4 Metal receipt](https://github.com/timtoole02/Camelid/tree/main/qa/evidence-bundles/lfm2-2.6b-q8-macos-metal-20260810-head-d31e5cb0).
 - [Phi-3 Windows CPU qualification](https://github.com/timtoole02/Camelid/blob/main/qa/model-qualification/phi3-mini-windows-support-20260811.json).
+- [Bonsai 2 Q8 CUDA manifest](https://github.com/timtoole02/Camelid/blob/main/qa/bonsai2/cuda-q8/manifest.json) and [reproduction workflow](https://github.com/timtoole02/Camelid/blob/main/qa/bonsai2/cuda-q8/README.md) (Windows x86_64, 2026-10-16).
+- [TinyLlama corrected-tokenizer bundle](https://github.com/timtoole02/Camelid/blob/main/qa/evidence-bundles/spm-flat-scores-20261002/README.md) (2026-10-02; the full-gate refresh is still pending).
 
 Row-specific collections worth knowing:
 

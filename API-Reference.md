@@ -12,6 +12,7 @@
 - [Model catalog](#model-catalog)
 - [Runtime & telemetry](#runtime--telemetry)
 - [Workspace & agent](#workspace--agent)
+- [Knowledge Library](#knowledge-library)
 - [llama-server compatibility](#llama-server-compatibility)
 - [Fail-closed routes](#fail-closed-routes)
 - [Local product APIs](#local-product-apis)
@@ -60,6 +61,7 @@ curl -s http://127.0.0.1:8181/v1/chat/completions \
 
 Supported on these routes:
 
+- **Sampling.** Beyond `temperature`, `top_p`, `top_k`, and `seed`: `min_p`, `typical_p`, `top_n_sigma`, `min_keep`, `presence_penalty`, `frequency_penalty`, `repeat_penalty`, `penalty_last_n`, and `logit_bias` (llama.cpp semantics). On CUDA, `min_p` can run on the GPU behind `CAMELID_CUDA_MIN_P_SAMPLING=1` ([[Configuration & Deployment]]).
 - **SSE streaming.** `stream_options.include_usage` appends one terminal chunk (`choices: []`) carrying a `usage` object whose token counts equal the non-streaming response for the same request.
 - **Structured output.** `response_format`, `json_schema`, and `grammar` compile through LLGuidance against the loaded tokenizer's exact byte vocabulary. Unsupported schemas fail closed *before* generation. Streaming constrained generation and raw-completion constraints remain unsupported.
 - **Multi-choice.** 1–8 independent, reproducibly seeded choices. Not with streaming, receipts, or logprobs.
@@ -102,7 +104,7 @@ Supported for the **exact Nomic v1.5 Q8_0 row**.
 | POST | `/v1/embeddings`, `/embeddings`, `/embedding` | One string or a bounded batch → OpenAI-compatible float embeddings plus exact tokenizer usage. |
 | POST | `/v1/rerank`, `/v1/reranking`, `/rerank`, `/reranking` | Stable cosine-similarity ranking with Nomic query/document prefixes. |
 
-Base64/token-id inputs, generic encoders, cross-encoder classifier ranking, GPU execution, and family-wide compatibility are typed-unsupported. Contract: [`docs/architecture/EMBEDDINGS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/EMBEDDINGS.md).
+Base64/token-id inputs, generic encoders, cross-encoder classifier ranking, GPU execution, and family-wide compatibility are typed-unsupported. (Knowledge Library indexing can use a separate GPU encoder; `/v1/embeddings` stays on the supported CPU lane.) Contract: [`docs/architecture/EMBEDDINGS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/EMBEDDINGS.md).
 
 ## Model management
 
@@ -117,6 +119,7 @@ Base64/token-id inputs, generic encoders, cross-encoder classifier ranking, GPU 
 | GET · POST | `/api/models/default` | Read or set the default model. |
 | GET | `/api/models/local` | Scan the models directory for local GGUFs. |
 | POST | `/api/models/local/delete` | Delete a local model file. |
+| POST | `/api/models/quantize` | Requantize a GGUF (`input_path`, optional `output_path`, `quant_type` `q8_0`/`q4_0`/`q4_k_m`, default `q4_k_m`); returns a receipt. |
 | GET | `/api/models/tokenizer` | Loaded tokenizer info. |
 | POST | `/api/models/tokenizer/encode` | Encode text → token ids. |
 | POST | `/api/models/tokenizer/decode` | Decode token ids → text. |
@@ -156,6 +159,7 @@ These back the desktop and web **Models** page.
 | GET · POST | `/api/runtime/gpu` | Read or set GPU acceleration state live. |
 | GET | `/api/runtime/memory` | Runtime memory analytics. |
 | POST | `/api/runtime/kv-cache/purge` | Purge the KV cache. |
+| GET · POST | `/api/runtime/lan-sharing` | Read, or turn on/off, the separately authenticated LAN Chat listener (status includes its port, URL, and key). Loopback + local UI only. |
 | GET | `/api/telemetry/stream` | SSE live inference telemetry; drives the UI's Inference Observatory. |
 | GET · POST | `/api/generation/sessions` | List or create generation sessions. |
 | POST | `/api/generation/preflight` | Validate a generation request before running it. |
@@ -181,6 +185,29 @@ Read-only Workspace sessions over a local folder, used by the web UI's **Workspa
 | POST | `/api/agent/workspace/sessions/:id/decisions` | Answer an approval prompt. |
 
 Contract: [`docs/architecture/WORKSPACE_CLI.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/WORKSPACE_CLI.md). Behavior and boundaries: [[Interfaces]].
+
+## Knowledge Library
+
+The persistent document store behind Chat's document attachments, collections, and citations ([[Chat Features]]). Stored in `documents_rag.sqlite3` on the engine host ([[Configuration & Deployment]]).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/documents` | List library documents. |
+| POST | `/api/documents/ingest` | Upload one document (base64 in JSON; file ≤ 64 MB, else `413 document_too_large`). |
+| POST | `/api/documents/search` | Search documents — keyword, or hybrid keyword + meaning when the Nomic embedding row is present. |
+| DELETE | `/api/documents/:id` | Delete a document (and remove it from every collection). |
+| GET | `/api/documents/:id/source` | A document's stored source, as JSON, for the document viewer. |
+| POST | `/api/documents/citation/resolve` | Resolve and verify a citation against the source bytes. |
+| GET | `/api/documents/index-status` | Background embedding-index progress. |
+| GET · POST | `/api/collections` | List or create collections. |
+| PATCH · DELETE | `/api/collections/:id` | Rename or delete a collection (documents stay in the library). |
+| POST | `/api/collections/:id/documents` | Add documents to a collection. |
+| DELETE | `/api/collections/:id/documents/:doc_id` | Remove one document from a collection. |
+| GET · POST | `/api/folders` | List or add watched folders. |
+| DELETE | `/api/folders/:id` | Stop watching a folder. |
+| POST | `/api/folders/:id/scan` | Rescan a watched folder now. |
+
+The restricted LAN Chat surface does not serve these routes. Chat **Memory** has no server API; it lives in the browser's storage ([`docs/MEMORY.md`](https://github.com/timtoole02/Camelid/blob/main/docs/MEMORY.md)).
 
 ## llama-server compatibility
 
@@ -222,7 +249,7 @@ Multimodal chat content outside the supported Bonsai 27B single-image path is re
 
 ## Local product APIs
 
-These complement the generation API. Coding, Changes, MCP, and Workspace retain their own local-authority checks; a server API key alone does not enable them remotely.
+These complement the generation API. Coding, Changes, MCP, Workspace, watched folders (`/api/folders*`), and LAN-sharing control (`/api/runtime/lan-sharing`) retain their own local-authority checks — a loopback listener plus a local-UI or same-origin request; a server API key alone does not enable them remotely.
 
 | Surface | Routes | Guide |
 |---|---|---|
@@ -237,6 +264,8 @@ Speech transcription accepts a raw mono PCM16 WAV body (`audio/wav`), 8–96 kHz
 ## Authentication
 
 Anonymous loopback serving is the default. A non-loopback listener requires a key plus TLS, unless each missing protection is explicitly acknowledged. Clients send `Authorization: Bearer <key>` or `X-API-Key: <key>`. Health and embedded UI assets remain public; protected APIs require the key.
+
+On an **unauthenticated** listener, state-changing browser requests must come from the server's own origin (an IP literal or `localhost` — hostnames are refused as a DNS-rebinding defense) or an origin listed with `--cors-origin` / `CAMELID_CORS_ORIGINS`. Clients that send no `Origin` header, such as `curl`, still work; requests carrying a valid API key use the normal authenticated policy.
 
 The browser UI saves an entered key in that browser and injects it only for the configured API origin. For production TLS, private LAN Chat, Tailscale, CORS, and request ceilings, see [[Configuration & Deployment]] and [[Remote Chat]]. `--lan-chat-only` deliberately exposes a smaller route set than this page describes.
 

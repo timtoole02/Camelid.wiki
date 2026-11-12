@@ -71,10 +71,11 @@ Good starting points:
 | **Recommended first model** | Llama 3.2 3B Instruct Q8_0 | `3b_instruct_q8` |
 | Compact Windows CPU or tested M4 Metal chat | LFM2.5 2.6B Q8_0 | `lfm2_5_2_6b` |
 | Local embeddings (CPU) | Nomic Embed Text v1.5 Q8_0 | `nomic` |
-| Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral` |
+| Fits a 16 GB Apple Silicon Mac | Mistral 7B Instruct v0.3 Q8_0 | `mistral_7b_instruct_v0_3` |
 | Reasoning and coding on a small budget | Qwen3 4B Q4_K_M | `qwen3_4b_q4` |
 | Compact PrismML GPU model | Bonsai 4B Q1_0 | `bonsai_4b_q1` |
 | Browser/API vision | Bonsai 27B Q1_0 | `bonsai_27b_q1` |
+| Compact Windows CPU/CUDA text and image chat | Bonsai 2 2B PTQ1_0 | `ternary_bonsai_2_2b_ptq1_0` |
 
 The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
 
@@ -83,7 +84,7 @@ The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
 
 ## Everyday workflows
 
-- [[Chat Features]] — voice dictation, project context, conversation files, connected tools, and file review.
+- [[Chat Features]] — the Knowledge Library and collections, memory, voice dictation, project context, conversation files, connected tools, and file review.
 - [[Code in Chat]] — coding sessions with exact edit and command approvals, helper activity, checks, and Undo.
 - [[Remote Chat]] — browser chat from a phone or another computer over a private LAN or Tailscale.
 
@@ -108,7 +109,7 @@ The full table, plus how pull IDs resolve, is in **[[Model Catalog]]**.
 
 ## Source-of-truth docs
 
-This wiki summarizes the repository documentation. Last synchronized on **2026-09-17** against [main at `d1c6338`](https://github.com/timtoole02/Camelid/commit/d1c6338a98742fa42e4feff431c73900b4e5b23d). Installed releases may differ. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links and should be checked against the current row before relying on a claim. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
+This wiki summarizes the repository documentation. Last synchronized on **2026-11-11** against [main at `68d6c70`](https://github.com/timtoole02/Camelid/commit/68d6c70fedbc6053dca5eb5e163dccac1590756a) (v0.8.1). Installed releases may differ. Where content overlaps [`COMPATIBILITY.md`](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md), this wiki summarizes and links and should be checked against the current row before relying on a claim. **If this wiki and `COMPATIBILITY.md` ever disagree, `COMPATIBILITY.md` wins.**
 
 - [README](https://github.com/timtoole02/Camelid/blob/main/README.md) · [COMPATIBILITY.md](https://github.com/timtoole02/Camelid/blob/main/COMPATIBILITY.md) (authoritative) · [STATUS.md](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md) · [ROADMAP.md](https://github.com/timtoole02/Camelid/blob/main/ROADMAP.md)
 - [DOCS.md](https://github.com/timtoole02/Camelid/blob/main/DOCS.md) (documentation index) · [CONFIGURATION.md](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md) · [ARCHITECTURE.md](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/ARCHITECTURE.md)

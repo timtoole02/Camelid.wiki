@@ -27,6 +27,21 @@
 
 These interfaces use the same Camelid engine and [[HTTP API|API Reference]]. Desktop launches the engine as a sidecar.
 
+Other everyday commands:
+
+| Command | Does |
+|---|---|
+| `camelid pull [model]` | Download a catalog GGUF into `./models` (or `--models-dir`); no argument lists the catalog |
+| `camelid lan-key [--rotate]` | Create or show the LAN Chat credential ([[Remote Chat]]) |
+| `camelid remote-chat start\|status\|stop` | Publish, inspect, or remove private Tailscale HTTPS access to Chat ([[Remote Chat]]) |
+| `camelid verify <gguf>` | Replay a built-in reference-anchored request against one exact file; emits a sealed report |
+| `camelid verify-receipt <receipt>` · `verify-receipts <dir>` | Re-verify one receipt, or audit the seal of every receipt under a directory |
+| `camelid quantize <in> -o <out> [--type q8_0\|q4_0\|q4_k_m]` | Requantize a GGUF (default `q4_k_m`) |
+| `camelid inspect <gguf>` · `inspect-source <path>` | Print GGUF metadata and tensor descriptors, or source readiness |
+| `camelid tokenize --model <gguf> -p <text>` | Tokenize through the model's tokenizer (`llama-tokenize`-style JSON) |
+
+`camelid --help` lists the rest, including benchmark and developer harnesses.
+
 ## Desktop app
 
 A Tauri app that wraps the engine binary as a sidecar. It changes no engine behavior — the support contract, execution lanes, and API are identical to running `camelid serve` yourself.
@@ -48,11 +63,11 @@ camelid serve --model models/Llama-3.2-3B-Instruct-Q8_0.gguf
 
 The React/Vite UI is compiled into the binary, so it is served from the same port as the API — no separate Node process. `serve` opens it automatically when run interactively; `--no-open` suppresses that.
 
-The chat surface includes live token counts, reasoning-token accounting for thinking-capable rows, an API-key field for authenticated servers, the **Inference Observatory** (driven by `/api/telemetry/stream`), and image attachment on vision-capable rows.
+The chat surface includes live token counts, reasoning-token accounting for thinking-capable rows, an API-key field for authenticated servers, the **Inference Observatory** (driven by `/api/telemetry/stream`; its default view is the **Star Nursery** canvas, with Neural Field and Flow Bench behind a toggle), and image attachment on vision-capable rows.
 
 Use `/api/capabilities` together with `/v1/health` to distinguish admission, loaded state, generation readiness, and support. Runnable rows may permit chat while retaining an amber numerical-variance warning. A route existing does not establish readiness or verified support.
 
-See [[Chat Features]] for voice input, project context, connected MCP tools, conversation files, and Changes. For another device, see [[Remote Chat]].
+See [[Chat Features]] for voice input, project context, the Knowledge Library, Memory, connected MCP tools, conversation files, and Changes. For another device, see [[Remote Chat]].
 
 ## Code in Chat
 
@@ -76,6 +91,8 @@ camelid chat
 | `--top-p`, `--top-k`, `--seed` | Sampling controls |
 | `--no-stream` | Print the full response instead of streaming |
 | `--plain` | Inline line REPL instead of the full-screen TUI |
+| `--models-dir <dir>` | GGUF directory for picker availability and pulls (`CAMELID_MODELS_DIR`) |
+| `--enable-thinking` | Render Qwen3/Gemma 4 thinking mode; opt-in, not parity-locked (`CAMELID_ENABLE_THINKING`) |
 
 Switch models mid-session with `/models`.
 
@@ -92,6 +109,16 @@ camelid agent exec "summarize the failing tests"      # headless
 
 **What it does.** File tools jailed to `--workdir`, `run_shell` under the shell-sandbox policy, per-file checkpoints with `/diff` and `/undo`, session `/save` and `/resume` with model-identity re-validation, and transcript compaction when the context fills.
 
+**Agent settings:**
+
+| Flag | Default | Effect |
+|---|---|---|
+| `--workdir <dir>` | current directory | Sandbox root for file and shell tools |
+| `--max-steps <n>` | `25` | Tool-call rounds per goal |
+| `--shell-timeout <s>` | `30` | `run_shell` timeout in seconds |
+| `--shell-sandbox <mode>` | `sandboxed` | `disabled` (no shell tool), `sandboxed` (seccomp + uid drop on Linux; fails closed where unenforceable), or `unrestricted` (cwd-pinned and timed only) |
+| `--audit-webhook <url>` | unset | POST `agent.tool_call`/`agent.tool_result` events as JSON; async, drops on backpressure (`CAMELID_AUDIT_WEBHOOK`) |
+
 **Opt-in capabilities**, all off by default:
 
 | Flag | Grants |
@@ -99,6 +126,7 @@ camelid agent exec "summarize the failing tests"      # headless
 | `--allow-net` | `web_search` and `http_fetch` |
 | `--allow-fs` | File tools read/write outside `--workdir` (still approval-gated) |
 | `--allow-mcp` | stdio MCP servers declared in `camelid.mcp.json` at the workspace root |
+| `--trust-mcp-server <name>` | Trust and start that named server from `camelid.mcp.json` at startup; repeatable, requires `--allow-mcp` |
 | `--auto-approve` | Run write/network tools without prompting; exec tools stay gated |
 | `--today-is-a-good-day-to-die` (alias `--yolo`) | Auto-approve **everything**, including shell and subagents |
 
@@ -123,7 +151,7 @@ camelid workspace delete <id>
 
 `ask --thread <id>` resumes a durable thread. Human mode writes the answer to stdout and progress to stderr; `--json` writes compact JSON, and streaming asks use JSON Lines. The CLI is a thin client over the same Workspace API the browser uses — it owns no separate agent loop, persistence format, or tool registry.
 
-**Semantic retrieval.** When the exact Nomic embedding row is registered alongside an active tool-capable generation model, Workspace lazily builds a bounded, read-only, in-memory source-chunk index and injects top excerpts as explicitly untrusted memory. If embedding support is missing or fails, it degrades to the lexical/tool path. There is no persistent vector database and no arbitrary-file indexing claim.
+**Semantic retrieval.** When the exact Nomic embedding row is registered alongside an active tool-capable generation model, Workspace lazily builds a bounded, read-only, in-memory source-chunk index and injects top excerpts as explicitly untrusted memory. If embedding support is missing or fails, it degrades to the lexical/tool path. Workspace keeps no persistent vector index and makes no arbitrary-file indexing claim. (Chat's separate [Knowledge Library](Chat-Features#knowledge-library-and-collections) does persist its document index, in a local SQLite database.)
 
 **Authentication.** Two independent local paths: browser requests keep the same-origin provenance check, and CLI requests present a process-rotated bearer capability. Both additionally require a loopback listener and a loopback `Host` — a bearer token never enables Workspace on a non-loopback bind. The token file is created only after startup completes, is mode `0600` on Unix, and is rotated on every successful server start. Override its path with `CAMELID_WORKSPACE_TOKEN_FILE`.
 

@@ -29,6 +29,9 @@
 
 Compares Camelid against a reference `llama-server` on prompt tokens, generated token ids, and text. Start Camelid on `:8181` and `llama-server` on `:8183`, then:
 
+> [!WARNING]
+> **TinyLlama prompt tokens now intentionally differ from llama.cpp.** Since the 2026-10-03 tokenizer change, Camelid tokenizes this flat-score GGUF by merge rank and checks it against TinyLlama's own SentencePiece `tokenizer.model`, not against llama.cpp's tokenizer. Expect `--require-prompt-match` to fail on affected prompts, and treat the pass signals below as the historical llama.cpp-era result. The model-tokenizer reference is reproduced with [`scripts/gen-tinyllama-sentencepiece-reference.py`](https://github.com/timtoole02/Camelid/blob/main/scripts/gen-tinyllama-sentencepiece-reference.py) (`--check` fails if the committed fixture differs; needs `sentencepiece` and `huggingface_hub`). TinyLlama's full-gate refresh is still pending; see the [STATUS checklist](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md#tinyllama-11b-chat-q8_0).
+
 ```bash
 node scripts/chat-parity-tinyllama.mjs \
   --backend http://127.0.0.1:8181 \
@@ -40,7 +43,7 @@ node scripts/chat-parity-tinyllama.mjs \
   --require-prompt-match --require-generated-match
 ```
 
-**Pass signals:**
+**Pass signals** (historical, recorded against the llama.cpp tokenizer):
 - the process exits `0`;
 - the diagnostics report `first_divergent_token_index` of `-1` (no divergence);
 - first generated token `29907` / `"C"`; the 5-token continuation is `[29907, 13946, 368, 29991, 2266]` / `"Certainly! Here"`.
@@ -133,7 +136,7 @@ node scripts/edge-prompt-gate-report.mjs \
 
 | Script | Row / purpose |
 |---|---|
-| `chat-parity-tinyllama.mjs` | TinyLlama 1.1B Chat Q8_0 — the canonical gate |
+| `chat-parity-tinyllama.mjs` | TinyLlama 1.1B Chat Q8_0 — llama.cpp chat parity (prompt tokens now differ by design; see §1) |
 | `chat-parity-llama3.mjs` | Llama 3.2 1B / 3B, Llama 3 8B (compact-header) |
 | `chat-parity-mistral.mjs` | Mistral 7B Instruct v0.3 Q8_0 |
 | `chat-parity-qwen3.mjs` | Qwen3 dense rows (ChatML, thinking-disabled) |

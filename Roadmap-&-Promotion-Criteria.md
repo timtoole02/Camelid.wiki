@@ -4,11 +4,21 @@ Camelid widens support through exact-artifact evidence. The [repository roadmap]
 
 ## Current priorities
 
-Preserve supported exact rows across the API, model readiness, UI wording, and documentation. TinyLlama is the canonical gate; the bounded Llama rows, exact-row smoke lanes, embedding lane, and supported vision artifacts each retain their own limits.
+Preserve supported exact rows across the API, model readiness, UI wording, and documentation. TinyLlama keeps its runtime admission label, but its full current-gate support is on hold until the gate is re-run against the model's own SentencePiece tokenizer reference adopted on 2026-10-03; its earlier llama.cpp receipts are historical. The bounded Llama rows, exact-row smoke lanes, embedding lane, and supported vision artifacts each retain their own limits.
 
 LFM2.5 2.6B Q8_0 has narrow Windows CPU and tested M4 Metal support. Phi-3-mini Q8_0 has Windows CPU-reference smoke support. They should no longer be described using their older unpromoted/HOLD status, but their receipts do not establish broader context, tools, or portability.
 
 Runnable Phase 2 models with disclosed numerical variance remain usable with an amber warning. Closing the oracle differences is separate from making the download/load/chat workflow usable. CUDA batching and two-main-model residency are now implemented opt-ins with a narrow recorded hardware/model envelope; they are not a blanket future feature or general concurrency claim.
+
+## Shipped since September
+
+Each item below carries its own evidence boundary; none widens another row's support.
+
+- **Bonsai 2 Windows qualification (2026-10-16).** The four official 2B/4B/9B/27B `PTQ1_0` packs and their Q8_0 vision projectors are supported on Windows x86_64 CPU and CUDA. Apple Silicon and extended context are not qualified. See [docs/BONSAI2.md](https://github.com/timtoole02/Camelid/blob/main/docs/BONSAI2.md) and the [Q8 CUDA manifest](https://github.com/timtoole02/Camelid/blob/main/qa/bonsai2/cuda-q8/manifest.json).
+- **CUDA session KV cache.** The CUDA resident engine now records decoded rows, so a follow-up chat turn reuses the conversation's KV instead of re-prefilling the model's previous reply.
+- **CUDA min-p sampling (opt-in).** `CAMELID_CUDA_MIN_P_SAMPLING=1` enables a resident min-p sampling tail; it is off by default and qualified only for the tested GPU, model, and configuration. See [docs/CUDA_MIN_P_SAMPLING.md](https://github.com/timtoole02/Camelid/blob/main/docs/CUDA_MIN_P_SAMPLING.md).
+- **CUDA decode correctness fixes.** Q1 decode now uses the correct byte-permutation semantics, and batched attention sizes its score buffer to the actual prefill batch. The same change added cooperative integer-dot K-quant/IQ4_XS decode kernels plus process-level opt-ins (CUDA graphs, multirow Q8 kernels, a dense Q8 CPU-prefix/GPU-suffix split). The opt-ins remain experimental, and no support tier moved. Bonsai 2's default CUDA projection separately moved to Q8 activations with integer contractions, checked in its own qualification. See [CUDA decode optimization controls](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md#cuda-decode-optimization-controls).
+- **Knowledge Library.** Persistent documents and named collections for chats and projects, with search by meaning indexed on CUDA and Apple Silicon Metal (the CPU encoder remains the reference). See [document search by meaning](https://github.com/timtoole02/Camelid/blob/main/docs/CONFIGURATION.md#document-search-by-meaning).
 
 ## The promotion-gate state machine
 
@@ -68,6 +78,8 @@ Before any row moves from planned or blocked to supported, `COMPATIBILITY.md` re
 | Bounded Llama support | Model-native context, broader templates, repeatable current-head parity/API/WebUI, memory, throughput, and portability evidence for each exact artifact. |
 | LFM2.5 2.6B Q8_0 | Context above 512, sampling, tools, CUDA, other Apple hardware, and additional artifacts require independent qualification. |
 | Phi-3-mini Q8_0 | Broader context, performance, tools, macOS, Linux, and neighboring artifacts remain outside the Windows smoke receipt. |
+| TinyLlama 1.1B Chat Q8_0 | Re-run tokenizer/template, generation parity, 512-context, API/WebUI/SSE, CPU/GPU determinism, and RSS/perf against the model-tokenizer reference ([checklist](https://github.com/timtoole02/Camelid/blob/main/docs/reference/STATUS.md#tinyllama-11b-chat-q8_0)). |
+| Bonsai 2: Apple Silicon / larger context | Qualify the four `PTQ1_0` packs on Apple Silicon separately, and check context windows beyond the 1,044-token recall receipt. The Windows CPU/CUDA result certifies neither. |
 | Mixtral Q8_0 | Resolve later-generation divergence and the continuation HTTP hang before API/WebUI/RSS/frontend promotion. |
 | Mistral Nemo / Qwen3 14B / DeepSeek R1 0528 rows | Close each row's recorded backend, oracle, template, and API gaps; download availability is not support. |
 | Gemma 4 12B QAT and experimental Ghost-MoE | Keep single-Mac runtime availability separate from parity-certified promotion and from distributed Q8_0 evidence. |

@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get
 Downloads `camelid-desktop-macos-arm64.dmg`, verifies its published SHA-256, installs `/Applications/Camelid Desktop.app`, and launches it. No toolchain required. Pin a version by passing a tag:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-macos.sh | bash -s -- v0.4.5
+curl -fsSL https://raw.githubusercontent.com/timtoole02/Camelid/main/scripts/get-desktop-macos.sh | bash -s -- v0.8.1
 ```
 
 > [!WARNING]

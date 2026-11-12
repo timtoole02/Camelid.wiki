@@ -11,8 +11,10 @@
 - [TLS](#tls)
 - [CORS](#cors)
 - [Resource limits](#resource-limits)
+- [Local data storage](#local-data-storage)
 - [Fabric proxy](#fabric-proxy)
 - [CUDA batching and model residency](#cuda-batching-and-model-residency)
+- [CUDA session KV cache and min-p sampling](#cuda-session-kv-cache-and-min-p-sampling)
 - [Speculative decoding](#speculative-decoding)
 
 ## Starting the server
@@ -38,13 +40,16 @@ Nearly every flag has a `CAMELID_*` environment alias, so the same configuration
 | `--models-dir` | `CAMELID_MODELS_DIR` | `<exe dir>/models` or `./models` | Directory the Models page scans and downloads into |
 | `--threads` | `CAMELID_THREADS` | auto | Rayon worker threads |
 | `--no-open` | `CAMELID_NO_OPEN` | `false` | Do not open the browser UI at startup |
-| `--kv-quant` | `CAMELID_KV_QUANT` | `f16` | KV cache format: `f16`, `q8_0` (≈50% memory saved), `q4_0` (≈75%) |
+| `--kv-quant` | `CAMELID_KV_QUANT` | `f16` | KV cache format: `f16`, `q8_0` (≈50% memory saved), `q4_0` (≈75%), `fp8_e4m3`, `fp8_e5m2` |
 | `--enable-thinking` | `CAMELID_ENABLE_THINKING` | `false` | Default thinking mode on for Qwen3/Gemma 4 chat requests that do not set it |
 | `--deterministic` | `CAMELID_DETERMINISTIC` | `false` | Pin the forward pass to the order-stable CPU path |
 | — | `CAMELID_PROFILE` | `auto` | Planner behavior: `safe`, `auto`, `experimental`, `debug` |
 
 > [!NOTE]
 > `--enable-thinking` is opt-in and **not parity-locked**. Thinking mode is supported as a leading-trace lane; the parity-locked exact-row mode is thinking-**disabled**. A client that sends `camelid_enable_thinking` explicitly always overrides this default.
+
+> [!NOTE]
+> `fp8_e4m3`/`fp8_e5m2` are the same size as `q8_0` — a different error distribution, not a memory saving — and apply to CPU lanes only; the resident CUDA decoder honours `f16` and `q8_0` and runs other formats as f16. See [`docs/kv-cache-fp8.md`](https://github.com/timtoole02/Camelid/blob/main/docs/kv-cache-fp8.md).
 
 > [!NOTE]
 > `--deterministic` forces the whole Metal/GPU fast stack off so the supported TinyLlama Q8_0 lane is bit-exact and reduction-order-stable across runs. It is slower than the default GPU path, and reduction order follows the llama.cpp reference Q8_0 layout (decision D9).
@@ -106,7 +111,9 @@ camelid serve \
 
 ## CORS
 
-Disabled by default. `--cors-origin` accepts only explicit `http://` or `https://` origins — wildcard and `null` origins are refused.
+Disabled by default. `--cors-origin` (repeatable, or comma-separated `CAMELID_CORS_ORIGINS`) accepts only explicit `http://` or `https://` origins — wildcard and `null` origins are refused.
+
+On an **unauthenticated** listener, state-changing browser requests — including simple POSTs that skip a CORS preflight — must come from the server's own origin or an origin listed with `--cors-origin`. The server's own origin means an IP literal or `localhost`; a hostname is not trusted, because DNS rebinding could point it at the listener. An unauthenticated listener reached through a hostname (a reverse proxy, say) must list that origin with `--cors-origin`. Clients that send no `Origin` header, such as `curl`, still work, and requests with a valid API key follow the normal authenticated policy.
 
 ## Resource limits
 
@@ -118,6 +125,26 @@ Resolved once at startup.
 | `--max-prompt-tokens` | 131,072 | `CAMELID_MAX_PROMPT_TOKENS` |
 | `--max-generation-tokens` | 8,192 | `CAMELID_MAX_GENERATION_TOKENS` |
 | `--max-download-bytes` | 64 GiB | `CAMELID_MAX_DOWNLOAD_BYTES` |
+
+A Knowledge Library upload (`POST /api/documents/ingest`) accepts a file of up to 64 MB — the same limit as watched folders. It travels as base64 JSON, so that route accepts a body of about 85.4 MiB (or `--max-request-body-bytes`, if larger); a bigger file returns `413 document_too_large`.
+
+## Local data storage
+
+**Knowledge Library.** Documents, collections, and watched-folder settings live in `documents_rag.sqlite3` in the platform data directory: `%LOCALAPPDATA%/Camelid` (Windows), `~/Library/Application Support/Camelid` (macOS), or `$XDG_DATA_HOME/camelid` / `~/.local/share/camelid` (Linux). `CAMELID_DATA_DIR` chooses another directory. On first use of the default location, Camelid snapshots an older temporary-directory library into it once, without deleting the original; an existing persistent library always wins.
+
+When the exact `nomic-embed-text-v1.5.Q8_0.gguf` artifact is in the models directory, document search ranks by keyword **and** meaning, indexing uploads in the background (CUDA or Metal GPU when acceleration is on, otherwise CPU).
+
+| Environment | Effect |
+|---|---|
+| `CAMELID_DATA_DIR` | Directory for `documents_rag.sqlite3` (skips the legacy migration) |
+| `CAMELID_DOCUMENT_SEMANTIC=0` | Keyword-only document search |
+| `CAMELID_DOCUMENT_GPU_ENCODER=0` | Keep document indexing on the CPU |
+
+See [`docs/architecture/EMBEDDINGS.md`](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/EMBEDDINGS.md#knowledge-library-integration).
+
+**Responses state.** `CAMELID_RESPONSES_DB` sets the SQLite path for stored Responses and Conversations; otherwise the platform user-data directory is used, with the system temp directory as a last resort. See the [Responses storage contract](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/RESPONSES_STORAGE.md).
+
+Chat Memory has no server-side storage; it lives in the browser ([`docs/MEMORY.md`](https://github.com/timtoole02/Camelid/blob/main/docs/MEMORY.md)).
 
 ## Fabric proxy
 
@@ -144,6 +171,12 @@ CUDA multi-sequence batching and two-main-model residency are implemented as exp
 The recorded Windows gate uses an RTX 4060 Laptop GPU (8 GiB), CUDA/NVRTC 12.9, exact Llama 3.2 1B Q8_0 and Llama 3.2 3B Q5_K_M artifacts, and context capped at 512. It does not establish arbitrary-model, other-GPU, or broader-context support.
 
 Follow the [CUDA batching guide](https://github.com/timtoole02/Camelid/blob/main/docs/CUDA_CONTINUOUS_BATCHING.md) for the complete environment-variable dependency set, runtime-memory and health observability, and rollback. Do not enable only part of its dependency chain.
+
+## CUDA session KV cache and min-p sampling
+
+**Session KV cache (automatic).** On the CUDA resident lane, a follow-up chat turn reuses the device KV already built for the conversation — including the model's own previous reply — and prefills only the new tokens instead of re-prefilling the whole history. With paged KV it also works alongside opt-in continuous batching; the retained prefix is evicted under VRAM pressure rather than failing a request. Two-sequence KV without paging cannot reuse it and logs a warning pointing at `CAMELID_CUDA_PAGED_KV=1`.
+
+**Min-p on the GPU (opt-in).** `CAMELID_CUDA_MIN_P_SAMPLING=1` enables a resident CUDA sampling tail for `0 < min_p <= 1` (with `min_keep` absent or 1). Off by default; other active samplers and edge-case thresholds fall back to the CPU sampler. GPU and CPU draws are different seeded algorithms, so sampled token sequences need not match. Qualification is scoped to the GPU, model, and configuration tested — see [`docs/CUDA_MIN_P_SAMPLING.md`](https://github.com/timtoole02/Camelid/blob/main/docs/CUDA_MIN_P_SAMPLING.md).
 
 ## Speculative decoding
 

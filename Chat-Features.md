@@ -16,7 +16,26 @@ Open **Projects → New project** to save instructions and reference files, then
 
 **Included in the next request** shows what will be sent. Reference files are static UTF-8 copies treated as data; re-add a file to refresh it. PDF/DOCX extraction uses separate attachment controls. Selected context stays through chat compaction, but adherence still depends on the model.
 
-Each project or conversation supports eight files of up to 32 KiB each and a combined 96 KiB context limit. Context is saved on the device, is sent to the chosen endpoint, and is excluded from transcript exports. Removing a project leaves its chats intact. This feature adds no engine filesystem authority or cross-device synchronization. See [context and storage details](https://github.com/timtoole02/Camelid/blob/main/docs/PROJECT_CONTEXT.md).
+Each project or conversation supports eight files of up to 32 KiB each and a combined 96 KiB limit for its instructions and files; instructions are capped at 12,000 characters, and up to 24 projects can be saved. Context is saved on the device, is sent to the chosen endpoint, and is excluded from transcript exports. Removing a project leaves its chats intact. This feature adds no engine filesystem authority or cross-device synchronization. See [context and storage details](https://github.com/timtoole02/Camelid/blob/main/docs/PROJECT_CONTEXT.md).
+
+## Knowledge Library and collections
+
+Attach documents from the composer's **Attach** menu. **Attach → Collections** opens the **Knowledge library** window, which holds everything you have uploaded. The library reads PDF, Word (`.docx`), HTML, plain text, Markdown, CSV, JSON, and common source-code files, up to 64 MB per file. **Watched folders** keep the library in step with a local folder (only from the local UI on a loopback engine).
+
+- **Collections.** From the library, create, rename, and delete named sets of documents, or upload straight into one. A document can sit in any number of collections; removing it from one, or deleting the collection, leaves it in the library.
+- **Projects and chats.** A project searches the collections chosen in its editor, and its chats inherit them unless turned off under **Conversation context** or by removing the composer chip. A chat or project searches at most 16 collections.
+- **Whole library.** **Attach → Whole library** searches every indexed document and uses only passages close in meaning to the message. It needs search by meaning.
+- **Citations.** Results reach the model as quoted source excerpts. Each citation in the reply is clickable and verifiable against the original file's bytes.
+
+Search is keyword-only by default; when the exact `nomic-embed-text-v1.5.Q8_0.gguf` embedding model is in the models directory, it becomes hybrid keyword-plus-meaning search, and the composer shows indexing progress. The library is stored on the engine host in a persistent SQLite database ([[storage and switches|Configuration & Deployment]]); restricted LAN Chat neither offers nor searches it. See [project context and collections](https://github.com/timtoole02/Camelid/blob/main/docs/PROJECT_CONTEXT.md#knowledge-collections) and [embeddings](https://github.com/timtoole02/Camelid/blob/main/docs/architecture/EMBEDDINGS.md#knowledge-library-integration).
+
+## Memory
+
+Memory is **off by default**. Turn it on in **Settings → Memory** or on the **Memory** page. After a reply, the model may offer up to three facts about you from your message as **Remember this?** — nothing is kept until you choose **Remember** (or **Edit** it first). You can also add memories yourself on the Memory page, where each one shows where it came from.
+
+Memories in use are sent with every chat message as one labelled **Memory** context source, after instructions and before reference files — at most 50 facts and 6,000 characters per request. **Use memory in this chat** under **Conversation context** turns it off for one chat. Memory applies to Chat only, not Code.
+
+Memories live in the UI's storage on this device (desktop storage or the browser's, per address) — there is no server API, and another browser or device has its own memory. Exports exclude them; **Forget everything** clears them. See [`docs/MEMORY.md`](https://github.com/timtoole02/Camelid/blob/main/docs/MEMORY.md).
 
 ## Conversation files and downloads
 
